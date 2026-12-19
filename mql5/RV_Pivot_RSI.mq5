@@ -32,6 +32,12 @@
 //|   - [SUA TS-01] Ve DUONG TENKAN-SEN cua khung tinh len cua so chinh|
 //|     (bac thang: moi nen khung tinh 1 doan ngang), cap nhat theo    |
 //|     tick (InpTsLine).                                              |
+//|   - [SUA EW-01] SONG ELLIOTT 5 + ABC (cung bo do cua AutoPositionTool_|
+//|     UI, ban chinh xac cua EwAnalyze()): chay tren chuoi EMA Pivot +  |
+//|     RSI cua muc dang chon (BangUI: muc chon o bang; TenMuc: PP) cua |
+//|     NGUON dang chon (RV1 / RV2 / Gia / Ts) va KHUNG dang chon. Ve    |
+//|     cac moc 0, 1..5, A, B, C: nhan + doan noi tren cua so GIA, nhan  |
+//|     (moc + RSI) tren cua so RSI, 1 dong tom tat o duoi cua so con.   |
 //|   - InpTF: tinh tren khung bat ky roi ve len chart hien tai (khung |
 //|     lon -> duong bac thang, khung nho -> lay nen nho cuoi nen).   |
 //|   - Cham tron: tai nen co RSI cua muc InpMarkLevel >= InpMarkRsi;  |
@@ -100,6 +106,12 @@
 #property indicator_type6   DRAW_ARROW
 #property indicator_color6  clrRed
 #property indicator_width6  3
+
+//--- [SUA EW-01] gioi han bo dem song Elliott (nhu AutoPositionTool_UI)
+#define EW_MAXN    128
+#define EW_MAXLEG  8
+#define EW_MAXPIV  140
+#define EW_MINLEG  3                  // so song toi thieu de bao (2->3 tro di)
 
 //--- muc Pivot (thu tu giong g_aptLvlName[] cua AutoPositionTool_UI)
 enum ENUM_PIVOT_LVL
@@ -204,6 +216,15 @@ input color       InpTsColor    = clrRed;    // Mau duong Tenkan-sen
 input int         InpTsWidth    = 1;         // Do day duong Tenkan-sen
 input int         InpTsBars     = 300;       // So nen KHUNG TINH gan nhat ve duong Tenkan-sen
 
+input group "=== Song Elliott 1->5, A->C (cua so chinh + cua so RSI) ==="
+input bool        InpEwShow     = true;      // [SUA EW-01] Ve song Elliott (moc 0, 1..5, A, B, C) tu chuoi EMA Pivot + RSI cua nguon / khung / muc dang chon
+input int         InpEwPts      = 100;       // So diem (nen khung tinh) toi da cua cua so dem song (20..128; gioi han boi InpBars: tang InpBars >= gia tri nay)
+input bool        InpEwOnMain   = true;      // Ve moc + doan noi len cua so GIA (tai gia EMA Pivot cua moc)
+input bool        InpEwOnRsi    = true;      // Ve nhan moc + RSI len cua so RSI (tai RSI cua moc)
+input color       InpEwClrUp    = clrLime;   // Mau song TANG (5 song len + ABC xuong)
+input color       InpEwClrDn    = clrRed;    // Mau song GIAM
+input int         InpEwFont     = 9;         // Co chu nhan moc
+
 input group "=== Nhan cuoi duong ==="
 input bool        InpShowLabel  = true;      // Hien nhan "<TenMuc>:<RSI> <diffhol> <diffavg>/<diffavg2> <IMB><LVN>"
 input int         InpLabelFont  = 9;         // Co chu nhan
@@ -269,6 +290,11 @@ double   g_lvEmaLive[19];       // EMA muc (nen RV1 dang chay) theo tick, do Liv
 string   g_mnPrefix = "";
 double   g_ten[];               // [SUA TS-01] Tenkan-sen T[k] theo nen khung tinh (k = chi so nen khung tinh, 0 = cu nhat; 0 = chua du nen)
 string   g_tsPrefix = "";
+double   g_ewP[], g_ewR[];      // [SUA EW-01] chuoi EMA Pivot / RSI (chrono, 0 = cu nhat) cua muc g_ewLvl dung dem song Elliott
+int      g_ewN   = 0;           //   so diem cua chuoi
+int      g_ewJ0  = 0;           //   chi so nen KHUNG TINH (g_tT[]) cua diem 0 cua chuoi
+int      g_ewLvl = 0;           //   muc dang dung (0 = PP)
+string   g_ewPrefix = "";
 double   g_cLvEma[19];          // [SUA TS-01] EMA muc (gia duong ve cua so chinh) tai nen cuoi khung tinh, cho TickUpdate chon lai <TenMuc>
 
 //--- ket qua theo nen (chi so tuyet doi = chi so nen cua chart, 0 = cu nhat)
@@ -1148,6 +1174,24 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
         }
      }
 
+   //--- [SUA EW-01] chuoi dem song Elliott: EMA Pivot + RSI cua muc BangUI (hoac PP) cua nguon dang chon, nen cuoi cung = nen dang chay
+   g_ewN = 0;
+   if(InpEwShow)
+     {
+      g_ewLvl = g_pvFollowUI ? MathMax(0, MathMin(18, g_pvSel)) : 0;
+      const int nE = MathMin(MathMin(m, MathMax(20, InpEwPts)), EW_MAXN);
+      const int off = m - nE;
+      ArrayResize(g_ewP, nE);
+      ArrayResize(g_ewR, nE);
+      for(int x = 0; x < nE; x++)
+        {
+         g_ewP[x] = rEma[g_ewLvl * m + off + x];
+         g_ewR[x] = rRsi[g_ewLvl * m + off + x];
+        }
+      g_ewN  = nE;
+      g_ewJ0 = js + off;
+     }
+
    //--- 4) du lieu cho profile
    MqlRates rt[];
    ArrayResize(rt, N);
@@ -1483,6 +1527,426 @@ void TsLineLive()
    PutTsSeg(Nt - 1);
   }
 
+
+struct SEwRes
+  {
+   bool   ok;                    // true = tim thay mau song ro rang
+   int    dir;                   // +1 = Elliott TANG (5 song len + ABC xuong), -1 = Elliott GIAM
+   int    wave;                  // so song DA CO diem: 1..5 = song 1..5, 6 = A, 7 = B, 8 = C (song cuoi = song DANG CHAY / vua xong)
+   double px[EW_MAXLEG + 1];     // gia THAT (PP-RV1) cua diem 0..wave
+   double rs[EW_MAXLEG + 1];     // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
+   int    ix[EW_MAXLEG + 1];     // [SUA ELLIOTT-12] vi tri (chi so chuoi p[], 0 = cu nhat) cua diem 0..wave: dung de ve tung moc dung THOI GIAN
+   int    chk;                   // so luat RSI da kiem
+   int    pass;                  // so luat RSI khop
+   int    score;                 // diem xep hang cach dem: wave * 10000 + ti le luat RSI khop (chon cach dem tot nhat giua cac diem bat dau / nguong ZigZag)
+   double rsiNow;                // RSI hien tai cua chuoi PP-RV1
+  };
+
+//--- ZigZag tren p[0..n-1] (0 = CU NHAT): tra so diem; pi = vi tri, pv = gia, pt = +1 dinh / -1 day; diem cuoi = cuc tri DANG CHAY.
+int EwZigZag(const double &p[], const int n, const double T, int &pi[], double &pv[], int &pt[])
+  {
+   if(n < 3 || !(T > 0.0))
+      return 0;
+   int m = 0, dir = 0, hiI = 0, loI = 0, ext = 0;
+   for(int k = 1; k < n; k++)
+     {
+      if(dir == 0)
+        {
+         if(p[k] > p[hiI]) hiI = k;
+         if(p[k] < p[loI]) loI = k;
+         if(p[hiI] - p[loI] >= T)
+           {
+            if(loI < hiI)
+              {
+               pi[m] = loI; pv[m] = p[loI]; pt[m] = -1; m++;
+               dir = 1;  ext = hiI;
+              }
+            else
+              {
+               pi[m] = hiI; pv[m] = p[hiI]; pt[m] = 1; m++;
+               dir = -1; ext = loI;
+              }
+           }
+         continue;
+        }
+      if(dir > 0)
+        {
+         if(p[k] >= p[ext])
+            ext = k;
+         else if(p[ext] - p[k] >= T)
+           {
+            pi[m] = ext; pv[m] = p[ext]; pt[m] = 1; m++;
+            dir = -1; ext = k;
+           }
+        }
+      else
+        {
+         if(p[k] <= p[ext])
+            ext = k;
+         else if(p[k] - p[ext] >= T)
+           {
+            pi[m] = ext; pv[m] = p[ext]; pt[m] = -1; m++;
+            dir = 1; ext = k;
+           }
+        }
+      if(m >= EW_MAXPIV - 2)
+         break;
+     }
+   if(dir == 0)
+      return 0;
+   pi[m] = ext; pv[m] = p[ext]; pt[m] = (dir > 0) ? 1 : -1; m++;
+   return m;
+  }
+
+//--- Luat cua song k (1..8) tren q[0..k] (da lat dau cho GIAM -> luon xet nhu TANG). last = song k la song CUOI = song DANG CHAY (chua dao chieu):
+//    song dang chay khong bat buoc da DAT MUC TIEU (song 3 vuot dinh song 1, song 5 vuot dinh song 3, C thung A), chi bat buoc khong pha GIOI HAN.
+bool EwLegOk(const double &q[], const int k, const bool last)
+  {
+   switch(k)
+     {
+      case 1: return (q[1] > q[0]);
+      case 2: return (q[2] > q[0] && q[2] < q[1]);
+      case 3: return (q[3] > q[2] && (last || q[3] > q[1]));
+      case 4: return (q[4] > q[1] && q[4] < q[3]);
+      case 5:
+         if(!(q[5] > q[4])) return false;
+         if(last) return true;
+         if(!(q[5] > q[3])) return false;
+         return !((q[3] - q[2]) < (q[1] - q[0]) && (q[3] - q[2]) < (q[5] - q[4]));   // song 3 la song NGAN NHAT -> sai
+      case 6: return (q[6] < q[5]);
+      case 7: return (q[7] < q[5] && q[7] > q[6]);
+     }
+   return (last || q[8] < q[6]);
+  }
+
+//--- So song HOP LE (0..legs); dung o song dau tien vi pham.
+int EwValidCount(const double &q[], const int legs)
+  {
+   for(int k = 1; k <= legs; k++)
+      if(!EwLegOk(q, k, k == legs))
+         return k - 1;
+   return legs;
+  }
+
+//--- Song cuoi (dang chay) da DAT MUC TIEU chua (song 3 > dinh song 1, song 5 > dinh song 3, C < A)? Song khac -> true.
+bool EwTargetMet(const double &q[], const int legs)
+  {
+   if(legs == 3) return (q[3] > q[1]);
+   if(legs == 5) return (q[5] > q[3]);
+   if(legs == 8) return (q[8] < q[6]);
+   return true;
+  }
+
+//--- Ti le "DIEN HINH" (huong dan Elliott, khong phai luat cung): song 1 >= 8% range; song 2 hoi 12-98% song 1; song 3 >= 0.9 song 1 (khi da vuot dinh song 1 hoac song 4 tro di);
+//    song 4 hoi 6-70% song 3; song 5 >= 30% song 1; B hoi 10-100% song A. Song cuoi dang chay chua dat muc tieu -> khong xet ti le cua no. range = bien do cua so.
+bool EwTypical(const double &q[], const int legs, const double range)
+  {
+   const double L1 = q[1] - q[0];
+   if(L1 < 0.08 * range)
+      return false;                                  // song 1 qua nho so voi cua so
+   if(legs >= 2)
+     {
+      const double ret2 = (q[1] - q[2]) / L1;
+      if(ret2 < 0.12 || ret2 > 0.98) return false;
+     }
+   if((legs == 3 && EwTargetMet(q, legs)) || legs >= 4)
+     {
+      if(q[3] - q[2] < 0.9 * L1) return false;       // song 3 phai >= ~song 1
+     }
+   if(legs >= 4)
+     {
+      const double ret4 = (q[3] - q[4]) / (q[3] - q[2]);
+      if(ret4 < 0.06 || ret4 > 0.70) return false;
+     }
+   if(legs >= 5 && (legs > 5 || EwTargetMet(q, legs)))
+     {
+      if(q[5] - q[4] < 0.30 * L1) return false;
+     }
+   if(legs >= 7)
+     {
+      const double retB = (q[7] - q[6]) / (q[5] - q[6]);
+      if(retB < 0.10 || retB > 1.0) return false;
+     }
+   return true;
+  }
+
+//--- Dem luat RSI (R[] da lat dau cho GIAM; rv[i] = RSI tai diem i du tin cay).
+void EwRsiChecks(const double &R[], const bool &rv[], const int legs, int &chk, int &pass)
+  {
+   chk = 0;
+   pass = 0;
+   for(int i = 1; i <= legs; i++)
+     {
+      if(!rv[i])
+         continue;
+      bool use = true;
+      bool ok  = true;
+      switch(i)
+        {
+         case 1: ok = (R[i] >= 55.0); break;
+         case 2: ok = (R[i] <= 55.0 && (!rv[1] || R[i] < R[1])); break;
+         case 3: ok = (R[i] >= 65.0 && (!rv[1] || R[i] > R[1])); break;
+         case 4: ok = (R[i] >= 45.0 && (!rv[3] || R[i] < R[3])); break;
+         case 5: if(rv[3]) ok = (R[i] < R[3]); else use = false; break;
+         case 6: ok = (R[i] <= 50.0); break;
+         case 7: if(rv[5]) ok = (R[i] < R[5]); else use = false; break;
+         default: ok = (R[i] <= 40.0); break;
+        }
+      if(!use)
+         continue;
+      chk++;
+      if(ok)
+         pass++;
+     }
+  }
+
+//--- Thu 1 nguong dao chieu T: ghi vao best neu tot hon.
+void EwTryT(const double &p[], const double &r[], const int n, const int period, const double T,
+            const double range, const double mn, const double mx, SEwRes &best)
+  {
+   int    pi[EW_MAXPIV];
+   int    pt[EW_MAXPIV];
+   double pv[EW_MAXPIV];
+   const int m = EwZigZag(p, n, T, pi, pv, pt);
+   if(m < 2)
+      return;
+   int s0 = m - 1 - EW_MAXLEG;
+   if(s0 < 0)
+      s0 = 0;
+   for(int s = s0; s <= m - 2; s++)
+     {
+      const int legs = m - 1 - s;
+      const int dir  = (pt[s] < 0) ? 1 : -1;
+      if(n - 1 - pi[m - 1] > 12)
+         continue;                                  // cuc tri cuoi qua cu -> chua ro
+      double q[EW_MAXLEG + 1];
+      double R[EW_MAXLEG + 1];
+      bool   rv[EW_MAXLEG + 1];
+      double qHi = -1.0e300, qLo = 1.0e300;
+      for(int i = 0; i <= legs; i++)
+        {
+         q[i]  = dir * pv[s + i];
+         const int ix = pi[s + i];
+         rv[i] = (ix >= period + 1);
+         R[i]  = (dir > 0) ? r[ix] : 100.0 - r[ix];
+         if(q[i] > qHi) qHi = q[i];
+         if(q[i] < qLo) qLo = q[i];
+        }
+      if(qHi - qLo < 0.45 * range)
+         continue;                                  // cau truc phai chiem >= 45% bien do cua so
+      if(EwValidCount(q, legs) != legs)
+         continue;
+      if(legs <= 3)
+        {
+         const double e0 = (dir > 0) ? mn : mx;    // song 0..3: diem 0 phai nam sat cuc tri CUA CA cua so (<= 10% bien do) = xu huong MOI bat dau
+         if(MathAbs(pv[s] - e0) > 0.10 * range)
+            continue;
+         if(qHi - qLo < 0.60 * range)
+            continue;
+        }
+      if(legs < EW_MINLEG)
+         continue;                                  // 0->1 / 1->2: 1-2 song khong the phan biet voi nhieu -> khong bao
+      if(legs == 3 && (q[3] - q[2] < 1.3 * (q[1] - q[0]) || !rv[3] || R[3] < 70.0))
+         continue;                                  // 2->3: song 3 phai >= 1.3 song 1 va RSI >= 70
+      if(legs >= 2 && !EwTypical(q, legs, range))
+         continue;
+      int chk = 0, pass = 0;
+      EwRsiChecks(R, rv, EwTargetMet(q, legs) ? legs : legs - 1, chk, pass);   // song cuoi chua dat muc tieu -> chua kiem RSI cua no
+      if(chk < 1 || pass != chk)
+         continue;                                  // RSI phai khop TOAN BO luat da kiem
+      const int score = legs * 10000 + (pass * 1000) / chk;
+      if(best.ok && best.score >= score)
+         continue;
+      best.ok    = true;
+      best.dir   = dir;
+      best.wave  = legs;
+      best.chk   = chk;
+      best.pass  = pass;
+      best.score = score;
+      for(int i = 0; i <= legs; i++)
+        {
+         best.px[i] = pv[s + i];
+         best.rs[i] = rv[i] ? r[pi[s + i]] : -1.0;
+         best.ix[i] = pi[s + i];
+        }
+      best.rsiNow = r[n - 1];
+     }
+  }
+
+//--- p[0..n-1] = chuoi PP-RV1 (0 = CU NHAT), r[] = RSI cung chieu. Tra true khi co mau song ro rang (ghi vao out).
+bool EwAnalyze(const double &p[], const double &r[], const int n, const int period, SEwRes &out)
+  {
+   ZeroMemory(out);
+   out.ok = false;
+   if(n < period + 12 || n > EW_MAXN)
+      return false;
+   double mx = p[0], mn = p[0];
+   for(int k = 1; k < n; k++)
+     {
+      if(p[k] > mx) mx = p[k];
+      if(p[k] < mn) mn = p[k];
+     }
+   const double range = mx - mn;
+   if(!(range > 0.0))
+      return false;
+   const double fr[6] = {0.03, 0.045, 0.06, 0.09, 0.13, 0.20};
+   for(int f = 0; f < 6; f++)
+      EwTryT(p, r, n, period, range * fr[f], range, mn, mx, out);
+   return out.ok;
+  }
+
+
+//--- ten moc: 1..5, A, B, C
+string EwMk(const int k)
+  {
+   if(k == 6) return "A";
+   if(k == 7) return "B";
+   if(k == 8) return "C";
+   return IntegerToString(k);
+  }
+
+//--- [SUA ELLIOTT-10] moc RSI THUONG GAP cua moc tiep theo nx (1..8; song GIAM lat chieu: RSI that = 100 - RSI song TANG): 1 > 60 | 2 40-50 | 3 > 70 | 4 > 50 | 5 < RSI moc 3 (phan ky am) | A < 50 | B < RSI moc 5 | C < 40
+string EwNextRsi(const bool up, const int nx, const double r3, const double r5)
+  {
+   switch(nx)
+     {
+      case 1: return up ? ">60" : "<40";
+      case 2: return up ? "40-50" : "50-60";
+      case 3: return up ? ">70" : "<30";
+      case 4: return up ? ">50" : "<50";
+      case 5: return (up ? "<" : ">") + ((r3 >= 0.0) ? IntegerToString((int)MathRound(r3)) : "S3");
+      case 6: return up ? "<50" : ">50";
+      case 7: return (up ? "<" : ">") + ((r5 >= 0.0) ? IntegerToString((int)MathRound(r5)) : "S5");
+     }
+   return up ? "<40" : ">60";
+  }
+
+
+//+------------------------------------------------------------------+
+//| [SUA EW-01] Ve / xoa song Elliott                                  |
+//|   Cua so GIA : nhan moc (0, 1..5, A, B, C) tai (THOI GIAN, GIA EMA |
+//|   Pivot) cua diem + doan noi (nen khung tinh -> giua nen).         |
+//|   Cua so RSI : nhan "<moc> <RSI>" tai RSI cua moc.                 |
+//|   Duoi cua so con: 1 dong tom tat "<TANG|GIAM> <moc> <huong><moc   |
+//|   tiep> S<moc tiep> <RSI hay gap>" hoac "chua thay song ro rang".  |
+//+------------------------------------------------------------------+
+void DeleteEw()
+  {
+   if(g_ewPrefix != "")
+      ObjectsDeleteAll(0, g_ewPrefix, -1, -1);
+  }
+
+void EwText(const int win, const string nm, const datetime t, const double v, const string txt,
+            const color clr, const ENUM_ANCHOR_POINT anchor, const string tip)
+  {
+   if(!ObjectCreate(0, nm, OBJ_TEXT, win, t, v))
+      return;
+   ObjectSetString (0, nm, OBJPROP_TEXT, txt);
+   ObjectSetString (0, nm, OBJPROP_FONT, "Arial");
+   ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, MathMax(6, InpEwFont));
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, nm, OBJPROP_ANCHOR, anchor);
+   ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
+   ObjectSetString (0, nm, OBJPROP_TOOLTIP, tip);
+  }
+
+void EwSummary(const string txt, const color clr)
+  {
+   const int sw = ChartWindowFind();
+   if(sw < 0)
+      return;
+   const string nm = g_ewPrefix + "SUM";
+   if(!ObjectCreate(0, nm, OBJ_LABEL, sw, 0, 0))
+      return;
+   ObjectSetInteger(0, nm, OBJPROP_CORNER, CORNER_LEFT_LOWER);
+   ObjectSetInteger(0, nm, OBJPROP_ANCHOR, ANCHOR_LEFT_LOWER);
+   ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, 6);
+   ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, 4);
+   ObjectSetString (0, nm, OBJPROP_FONT, "Arial");
+   ObjectSetInteger(0, nm, OBJPROP_FONTSIZE, MathMax(6, InpEwFont));
+   ObjectSetInteger(0, nm, OBJPROP_COLOR, clr);
+   ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+   ObjectSetInteger(0, nm, OBJPROP_HIDDEN, true);
+   ObjectSetString (0, nm, OBJPROP_TEXT, txt);
+  }
+
+void EwDraw()
+  {
+   DeleteEw();
+   if(!InpEwShow || g_ewN < 20 || g_ewJ0 < 0 || ArraySize(g_tT) < g_nCalc || g_nCalc < 1)
+      return;
+   const string nmSrc = (InpSrc == SRC_RV1 ? "RV1" : (InpSrc == SRC_RV2 ? "RV2" : (InpSrc == SRC_PRICE ? "Gia" : "Ts")));
+   const string ctx = nmSrc + " " + EnumToString(g_tf) + " " + g_lvlName[g_ewLvl];
+   SEwRes res;
+   if(!EwAnalyze(g_ewP, g_ewR, g_ewN, MathMax(1, InpRsiPeriod), res))
+     {
+      EwSummary("Elliott (" + ctx + "): chua thay song ro rang", clrGray);
+      return;
+     }
+   const bool up = (res.dir > 0);
+   const color cl = up ? InpEwClrUp : InpEwClrDn;
+   const int sw = ChartWindowFind();
+   const datetime tNow = TimeCurrent();
+   const long half = (long)PeriodSeconds(g_tf) / 2;
+   datetime tp[EW_MAXLEG + 1];
+   for(int k = 0; k <= res.wave; k++)
+     {
+      const int j = g_ewJ0 + res.ix[k];
+      tp[k] = 0;
+      if(j < 0 || j >= g_nCalc)
+         continue;
+      datetime t = g_tT[j] + (datetime)half;           // giua nen khung tinh
+      if(t > tNow)
+         t = tNow;                                     // nen dang chay: khong dat o tuong lai
+      tp[k] = t;
+      const bool isTop = (((k % 2) == 1) == up);       // song TANG: moc le = dinh, chan = day; song GIAM dao nguoc
+      const string tip = (up ? "TANG " : "GIAM ") + "moc " + EwMk(k) + " | gia " + DoubleToString(res.px[k], _Digits) +
+                         " | RSI " + (res.rs[k] >= 0.0 ? DoubleToString(res.rs[k], 1) : "-") + " | " + ctx;
+      if(InpEwOnMain)
+        {
+         EwText(0, g_ewPrefix + "P" + IntegerToString(k), t, res.px[k], EwMk(k), cl, isTop ? ANCHOR_LOWER : ANCHOR_UPPER, tip);
+         if(k >= 1 && tp[k - 1] > 0)
+           {
+            const string ns = g_ewPrefix + "S" + IntegerToString(k);
+            if(ObjectCreate(0, ns, OBJ_TREND, 0, tp[k - 1], res.px[k - 1], t, res.px[k]))
+              {
+               ObjectSetInteger(0, ns, OBJPROP_RAY_RIGHT, false);
+               ObjectSetInteger(0, ns, OBJPROP_COLOR, cl);
+               ObjectSetInteger(0, ns, OBJPROP_STYLE, STYLE_DOT);
+               ObjectSetInteger(0, ns, OBJPROP_WIDTH, 1);
+               ObjectSetInteger(0, ns, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, ns, OBJPROP_HIDDEN, true);
+               ObjectSetInteger(0, ns, OBJPROP_BACK, true);
+              }
+           }
+        }
+      if(InpEwOnRsi && sw > 0 && res.rs[k] >= 0.0)
+         EwText(sw, g_ewPrefix + "R" + IntegerToString(k), t, res.rs[k],
+                EwMk(k) + " " + IntegerToString((int)MathRound(res.rs[k])), cl, isTop ? ANCHOR_LOWER : ANCHOR_UPPER, tip);
+     }
+   const int  w  = res.wave;
+   const int  nx = (w >= 8) ? 1 : w + 1;
+   const bool toTop = (((nx % 2) == 1) == up);
+   EwSummary("Elliott " + (up ? "TANG " : "GIAM ") + EwMk(w) + " " + (toTop ? "↑" : "↓") + EwMk(nx) + " " + ((nx <= 5) ? "S" : "") + EwMk(nx) + " " +
+             EwNextRsi(up, nx, (w >= 3 ? res.rs[3] : -1.0), (w >= 5 ? res.rs[5] : -1.0)) + "  (" + ctx + ")", cl);
+  }
+
+//--- cap nhat theo tick (toi da 1 lan / 2 giay): diem cuoi cua chuoi = EMA / RSI hien tai cua muc dang dung
+void EwTick()
+  {
+   if(!InpEwShow || g_ewN < 20)
+      return;
+   static datetime s_t = 0;
+   const datetime now = TimeLocal();
+   if(now - s_t < 2)
+      return;
+   s_t = now;
+   g_ewP[g_ewN - 1] = (g_liveOk && InpSrc == SRC_RV1) ? g_lvEmaLive[g_ewLvl] : g_cLvEma[g_ewLvl];
+   g_ewR[g_ewN - 1] = g_cLvlRsi[g_ewLvl];
+   EwDraw();
+  }
+
 //+------------------------------------------------------------------+
 //| Anh xa khung tinh -> nen chart: nen chart j lay nen khung tinh    |
 //| CUOI CUNG co open time <= cuoi nen j (khung lon: nen chua nen j;  |
@@ -1528,6 +1992,7 @@ void MapAll(const int Nc, const datetime &ct[])
       ApplyBar(j);
    DrawMainAll(Nc, ct);   // [SUA MAINLN-01]
    TsLineAll();           // [SUA TS-01]
+   EwDraw();              // [SUA EW-01]
   }
 
 //+------------------------------------------------------------------+
@@ -1695,6 +2160,7 @@ void TickUpdate(const int Nc, const datetime &ct[], const double &close[])
          PutMain(j, ct);
      }
    TsLineLive();   // [SUA TS-01]
+   EwTick();       // [SUA EW-01]
    ChartRedraw();
    UpdateLabel(ct[Nc - 1], Nc - 1);
   }
@@ -1832,6 +2298,7 @@ void ForceRefresh()
       ClearBuffers();
       DeleteMain();   // [SUA MAINLN-01]
       DeleteTs();     // [SUA TS-01]
+      DeleteEw();     // [SUA EW-01]
       ObjectDelete(0, g_lblName);   // khung chua co du lieu: xoa duong cu, tranh hien nham khung truoc
      }
    ChartRedraw();
@@ -1934,6 +2401,7 @@ int OnInit()
    g_pvPrefix  = "RVPRSI_PV_" + uid + "_";
    g_mnPrefix  = "RVPRSI_MN_" + uid + "_";   // [SUA MAINLN-01]
    g_tsPrefix  = "RVPRSI_TS_" + uid + "_";   // [SUA TS-01]
+   g_ewPrefix  = "RVPRSI_EW_" + uid + "_";   // [SUA EW-01]
    g_gvPv      = "RVPRSI_PVSEL_" + IntegerToString((long)ChartID()) + "_" + g_short;
    g_pvFollowUI = InpPvModeBangUI;
    g_pvSel      = (int)InpPvLevel;
@@ -1961,6 +2429,7 @@ void OnDeinit(const int reason)
   {
    DeleteMain();   // [SUA MAINLN-01]
    DeleteTs();     // [SUA TS-01]
+   DeleteEw();     // [SUA EW-01]
    ObjectDelete(0, g_lblName);
    DeleteUI();
    if(reason != REASON_CHARTCHANGE && GlobalVariableCheck(g_gvName))
