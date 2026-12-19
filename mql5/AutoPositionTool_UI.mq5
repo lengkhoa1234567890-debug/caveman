@@ -30,9 +30,9 @@
 //
 //  ------------------------------------------------------------------------------------------------------------------------------------
 //  1) NHAN PIVOT
-//     FORMAT : <TF>[*]<RSI>/<RSI5><TenMuc>{<en> <T3|G3> <gmh>}      vd: 5m*48/52R2{B2.5 T3 7.8%}   [SUA PVLBL-TRIM-01] (<N><↑/↓> va <ice2> da BO khoi nhan Pivot; ca 3 phan trong ngoac rong -> bo luon "{}")   (phan nao rong -> bo ca dau cach di kem; [SUA PVLBL-MOVE-01] <Ade>/<kj>/<BO> da CHUYEN sang nhan RV1, xem muc 2; [SUA PVLBL-MOVE-02] <IMB><LVN> da CHUYEN sang nhan (O+C)/2)
-//     <gmh> = (Bid - diem goc mo hinh) / diem goc mo hinh * 100, vd 7.8% (AptGmhTxt(); diem goc = day thap nhat mo hinh TANG / dinh cao nhat mo hinh GIAM cua khung; khong co mo hinh -> bo). Nhan cuoi duong mo hinh: <tf> <TenMuc> <ice2><T3|G3> <N><↑/↓> <gmh>
-//     <T3 hay G3> = mau hinh cua khung: T = TANG (BULL) / G = GIAM (BEAR) + buoc song Elliott 1..5 / A / B / C (vd T3, G5, TC; khong dem duoc song -> chi "T" / "G"); chi 6 khung 1m..2h; khong co mau hinh / mo hinh BOTH -> rong, bo ca dau cach (xem AptElliottWave()).
+//     FORMAT : <TF>[*]<RSI>/<RSI5><TenMuc>{<en> <T|G> <gmh>}      vd: 5m*48/52R2{B2.5 T 7.8%}   [SUA PVLBL-TRIM-01] (<N><↑/↓> va <ice2> da BO khoi nhan Pivot; ca 3 phan trong ngoac rong -> bo luon "{}")   (phan nao rong -> bo ca dau cach di kem; [SUA PVLBL-MOVE-01] <Ade>/<kj>/<BO> da CHUYEN sang nhan RV1, xem muc 2; [SUA PVLBL-MOVE-02] <IMB><LVN> da CHUYEN sang nhan (O+C)/2)
+//     <gmh> = (Bid - diem goc mo hinh) / diem goc mo hinh * 100, vd 7.8% (AptGmhTxt(); diem goc = day thap nhat mo hinh TANG / dinh cao nhat mo hinh GIAM cua khung; khong co mo hinh -> bo). Nhan cuoi duong mo hinh: <tf> <TenMuc> <ice2><T|G> <N><↑/↓> <gmh>
+//     <T hay G> = mau hinh cua khung: T = TANG (BULL) / G = GIAM (BEAR) (chi chu "T" / "G", KHONG con buoc song Elliott); chi 6 khung 1m..2h; khong co mau hinh / mo hinh BOTH -> rong, bo ca dau cach .
 //     <N><↑/↓> = so nen CUNG CHIEU lien tiep cua khung, tu nen DANG CHAY lui ve (AptOpenRunTxt(); "2↑" = 2 nen xanh, "3↓" = 3 nen do; nen dang chay doji / thieu du lieu -> rong, bo ca dau cach).
 //     <en>      = "B<v>" / "S<v>": MUA (B): v = (Ask + Bid) / 2 - gia ENTRY mua; BAN (S): v = gia ENTRY ban - (Ask + Bid) / 2 (setup FVG gan nhat cua khung, AptEnTxt()); vd B2.5, S2.5; khung khong co setup / bo tick -> rong, bo ca dau cach.
 //     <TF>      = ten khung (g_tfName[]); "*" sau <TF> khi Bid dang nam trong vung LVN cua khung.
@@ -365,8 +365,6 @@ input bool              InpPatEnWedge     = true;   // Wedge
 input bool              InpPatEnCup       = true;   // Cup and Handle
 input double            InpPatPoleAtr     = 2.2;    // Flag: chieu cao pole toi thieu (xATR)
 input int               InpPatPoleLook    = 20;     // Flag: lookback pole (nen)
-input bool              InpElliottOn      = true;   // [SUA ELL-01] Nhan cuoi duong mo hinh them BUOC SONG Elliott (1..5, A, B, C) cua khung mo hinh: <tf><Buoc song> <N><↑/↓>
-input double            InpElliottMinAtr  = 1.0;    // [SUA ELL-01] Elliott: song (chan -> dinh / dinh -> chan) ngan hon X ATR bi bo qua khi dem song (tang = chi dem song lon hon)
 input int               InpPatCupMin      = 20;     // Cup: so nen toi thieu
 input int               InpPatCupMax      = 120;    // Cup: so nen toi da
 
@@ -5609,133 +5607,6 @@ void AptUpADnATick(const long dt)
      }
   }
 
-//==================================================================
-//  [SUA ELL-01] DEM BUOC SONG ELLIOTT (AptElliottWave): khung idx cua g_patTf, dung CHINH cac swing da cache cho quet mau hinh (g_patCHiP / g_patCLoP ...) + gia px (Bid).
-//    1) Gop swing dinh / day theo thoi gian, loc kieu ZigZag (bo song < InpElliottMinAtr x ATR; 2 swing cung loai lien tiep giu cai cuc doan hon).
-//    2) Thu tung diem bat dau s (moi -> cu, toi da 9 swing cuoi): xung luc TANG bat dau tu DAY, GIAM bat dau tu DINH (lat dau gia de dung 1 bo luat). Voi nd = so song DA HOAN THANH sau diem s (0..7),
-//       kiem tra luat Elliott: song 2 khong qua diem bat dau song 1; song 3 vuot dinh song 1 va KHONG phai song ngan nhat trong 1 / 3 / 5; song 4 khong chong len vung song 1; song 5 vuot dinh song 4;
-//       A: di nguoc xung luc; B: hoi lai nhung khong vuot dinh song 5; C: di tiep nguoc xung luc. Gia hien tai px cung phai khop luat cua song DANG CHAY.
-//    [SUA ELL-02] Huong xung luc LOC THEO HUONG MO HINH dang ve: BULL -> chi dem xung luc TANG (bat dau tu day), BEAR -> chi dem xung luc GIAM (bat dau tu dinh), BOTH -> ca hai; mo hinh doi huong thi buoc song duoc dem lai theo huong moi.
-//    3) Lay cach dem co nhieu song hoan thanh nhat con hop le. Tra "1".."5" / "A" / "B" / "C" (song dang chay); khong cach dem nao hop le -> "".
-//    LUU Y: Elliott mang tinh CHU QUAN; day la cach dem THEO LUAT tren swing, khong co dem dang song phuc tap (WXY, tam giac...) va doi khi cho ket qua khac cach dem bang mat.
-//==================================================================
-string AptElliottCheck(const double &zp[],const int s,const int m,const int d,const double px)
-  {
-   const int nd=m-1-s;
-   if(nd<0 || nd>7)
-      return("");
-   double p[9];
-   for(int k=0;k<=nd;k++)
-      p[k]=zp[s+k]*d;
-   const double x=px*d;
-   if(nd>=1 && !(p[1]>p[0]))
-      return("");
-   if(nd>=2 && !(p[2]<p[1] && p[2]>p[0]))
-      return("");
-   if(nd>=3 && !(p[3]>p[1]))
-      return("");
-   if(nd>=4 && !(p[4]<p[3] && p[4]>p[1]))
-      return("");
-   if(nd>=5 && !(p[5]>p[4]))
-      return("");
-   if(nd>=5)
-     {
-      const double l1=p[1]-p[0], l3=p[3]-p[2], l5=p[5]-p[4];
-      if(l3<l1 && l3<l5)
-         return("");   // song 3 la song NGAN NHAT trong 1 / 3 / 5
-     }
-   if(nd>=6 && !(p[6]<p[5]))
-      return("");
-   if(nd>=7 && !(p[7]>p[6] && p[7]<=p[5]))
-      return("");
-   const int k=nd+1;   // song DANG CHAY
-   bool ok=false;
-   switch(k)
-     {
-      case 1: ok=(x>p[0]); break;
-      case 2: ok=(x<p[1] && x>p[0]); break;
-      case 3: ok=(x>p[2]); break;
-      case 4: ok=(x<p[3] && x>p[1]); break;
-      case 5: ok=(x>p[4]); break;
-      case 6: ok=(x<p[5]); break;
-      case 7: ok=(x>p[6] && x<=p[5]); break;
-      case 8: ok=(x<p[7]); break;
-     }
-   if(!ok)
-      return("");
-   if(k<=5)
-      return(IntegerToString(k));
-   return(k==6 ? "A" : (k==7 ? "B" : "C"));
-  }
-
-// dirFilter: +1 = chi dem xung luc TANG (mo hinh TANG / BULL), -1 = chi dem xung luc GIAM (mo hinh GIAM / BEAR), 0 = ca hai (mo hinh BOTH / chua co mo hinh).
-string AptElliottWave(const int idx,const double px,const int dirFilter)
-  {
-   if(!InpElliottOn || idx<0 || idx>=14 || !g_patCReady[idx] || !(px>0.0))
-      return("");
-   double atr=g_patCAtr[idx];
-   if(atr<=0.0)
-      atr=_Point;
-   const double thr=MathMax(0.0,InpElliottMinAtr)*atr;
-
-   double pv[2*APT_PAT_PIVCAP];
-   int    ps[2*APT_PAT_PIVCAP];
-   int    pt[2*APT_PAT_PIVCAP];   // +1 = dinh, -1 = day
-   int n=0;
-   for(int q=0;q<g_patCNH[idx] && n<2*APT_PAT_PIVCAP;q++)
-     { pv[n]=g_patCHiP[idx][q]; ps[n]=g_patCHiS[idx][q]; pt[n]=1; n++; }
-   for(int q=0;q<g_patCNL[idx] && n<2*APT_PAT_PIVCAP;q++)
-     { pv[n]=g_patCLoP[idx][q]; ps[n]=g_patCLoS[idx][q]; pt[n]=-1; n++; }
-   // sap xep theo shift GIAM dan (cu -> moi)
-   for(int a=1;a<n;a++)
-     {
-      const double v=pv[a];
-      const int    sh=ps[a];
-      const int    ty=pt[a];
-      int b=a-1;
-      while(b>=0 && ps[b]<sh)
-        {
-         pv[b+1]=pv[b]; ps[b+1]=ps[b]; pt[b+1]=pt[b];
-         b--;
-        }
-      pv[b+1]=v; ps[b+1]=sh; pt[b+1]=ty;
-     }
-   // ZigZag: xen ke dinh / day, bo song ngan hon thr
-   double zp[2*APT_PAT_PIVCAP];
-   int    zt[2*APT_PAT_PIVCAP];
-   int m=0;
-   for(int a=0;a<n;a++)
-     {
-      if(m==0)
-        { zp[0]=pv[a]; zt[0]=pt[a]; m=1; continue; }
-      if(zt[m-1]==pt[a])
-        {
-         if((pt[a]>0 && pv[a]>zp[m-1]) || (pt[a]<0 && pv[a]<zp[m-1]))
-            zp[m-1]=pv[a];
-        }
-      else
-         if(MathAbs(pv[a]-zp[m-1])>=thr)
-           { zp[m]=pv[a]; zt[m]=pt[a]; m++; }
-     }
-   if(m<1)
-      return("");
-
-   string best="";
-   const int sMin=MathMax(0,m-9);
-   for(int s=m-1;s>=sMin;s--)
-     {
-      if(m-1-s>7)
-         break;
-      const int d=(zt[s]<0) ? 1 : -1;   // bat dau tu DAY -> xung luc TANG; tu DINH -> GIAM
-      if(dirFilter!=0 && d!=dirFilter)
-         continue;                       // [SUA ELL-02] dem THEO HUONG cua mo hinh dang ve (BULL -> chi xung luc tang, BEAR -> chi xung luc giam)
-      const string w=AptElliottCheck(zp,s,m,d,px);
-      if(w!="")
-         best=w;   // s giam dan -> so song hoan thanh tang dan: lay cach dem DAI NHAT con hop le
-     }
-   return(best);
-  }
-
 void DrawAptSelectedPattern()
   {
    // Ve pattern cua khung g_patTf (InpPatDrawTF, mac dinh M5, co dinh); bang nut M1..MN1 (g_btnBcPrefix) gio chon KHUNG THAN NEN LON (g_barTF), khong doi g_patTf.
@@ -5755,7 +5626,7 @@ void DrawAptSelectedPattern()
       return;
      }
    // [SUA PATLBL-01] nhan cuoi duong = "<TF> <RSI>/<dRSI> <TenMuc>[*] <gmh>" (<RSI>/<dRSI> <TenMuc>[*] do AptPatDrawOneSeg() chen sau <TF>, lay tu thang RV1 cua khung;
-   //   BO <ice2> / <T3|G3> / <N><↑/↓> cua format cu). <gmh> = AptGmhTxt(): (Bid - diem goc mo hinh) / diem goc * 100 + "%"; rong -> bo ca dau cach.
+   //   BO <ice2> / <T|G> / <N><↑/↓> cua format cu). <gmh> = AptGmhTxt(): (Bid - diem goc mo hinh) / diem goc * 100 + "%"; rong -> bo ca dau cach.
    const string patGmh=AptGmhTxt(idx);
    AptPatDrawPatternOf(g_aptPat[idx],AptPatTfText(tf)+(patGmh!="" ? " "+patGmh : ""),tf);
   }
@@ -13628,21 +13499,21 @@ void DrawRv2RsiLabels()
         }
       // [SUA PVRUN-01] <N><↑/↓> = so nen CUNG CHIEU lien tiep cua khung (nen dang chay lui ve; AptOpenRunTxt()); [SUA PVRUN-02] chi xuat hien 1 lan trong khoi (truoc <ice2>; bo lan thu 2 truoc <gmh>); rong (nen dang chay doji / thieu du lieu) -> bo ca dau cach
       const string _pvRunTxt = (_rv2LblUdIdx >= 0 && _rv2LblUdIdx < 14) ? AptOpenRunTxt(g_tfList[_rv2LblUdIdx]) : "";
-      // [SUA PATPV-01] <T3 hay G3> = mau hinh cua khung: T = TANG (BULL) / G = GIAM (BEAR) + <buoc song> Elliott (1..5 / A / B / C, AptElliottWave() theo huong mo hinh; khong dem duoc -> chi "T" / "G");
+      // [SUA PATPV-01] <T hay G> = mau hinh cua khung: T = TANG (BULL) / G = GIAM (BEAR) (chi "T" / "G"; da bo buoc song Elliott 1..5 / A / B / C);
       //   khung khong co mau hinh hop le / mo hinh BOTH / khung ngoai 1m..2h -> rong (bo ca dau cach). Dat SAU <ice2>, TRUOC <gmh>.
       string _pvPatTxt = "";
       if(_rv2LblUdIdx >= 0 && _rv2LblUdIdx < 14 && g_aptPat[_rv2LblUdIdx].valid && g_aptPat[_rv2LblUdIdx].mode > 0
          && (g_aptPat[_rv2LblUdIdx].bias == "BULL" || g_aptPat[_rv2LblUdIdx].bias == "BEAR"))
         {
          const bool _pvBull = (g_aptPat[_rv2LblUdIdx].bias == "BULL");
-         _pvPatTxt = (_pvBull ? "T" : "G") + AptElliottWave(_rv2LblUdIdx, SymbolInfoDouble(_Symbol, SYMBOL_BID), _pvBull ? 1 : -1);
+         _pvPatTxt = (_pvBull ? "T" : "G");
         }
-      // [SUA GMH-01] <gmh> = (Bid - diem goc mo hinh) / diem goc mo hinh * 100 cua mo hinh khung (AptGmhTxt()); dat SAU <T3|G3>, TRUOC <BO>; khung khong co mo hinh TANG / GIAM -> rong (bo ca dau cach)
+      // [SUA GMH-01] <gmh> = (Bid - diem goc mo hinh) / diem goc mo hinh * 100 cua mo hinh khung (AptGmhTxt()); dat SAU <T|G>, TRUOC <BO>; khung khong co mo hinh TANG / GIAM -> rong (bo ca dau cach)
       const string _pvGmhTxt = (_rv2LblUdIdx >= 0 && _rv2LblUdIdx < 14) ? AptGmhTxt(_rv2LblUdIdx) : "";
-      // [SUA PVEN-01] <en> = B<v> / S<v> (AptEnTxt()); dat SAU <IMB><LVN>, TRUOC <T3 hay G3>; rong -> bo ca dau cach
+      // [SUA PVEN-01] <en> = B<v> / S<v> (AptEnTxt()); dat SAU <IMB><LVN>, TRUOC <T hay G>; rong -> bo ca dau cach
       const string _pvEnTxt = AptEnTxt(_rv2LblUdIdx);
-      // [SUA UPA-03] Khoi ngoac nhon nhan Pivot = {<en> <N><↑/↓><ice2><T3|G3> <gmh>} [SUA PVLBL-MOVE-02] (<IMB><LVN> chuyen sang nhan (O+C)/2) [SUA PVRUN-02] [SUA PVLBL-ORD-02] [SUA PVLBL-KJ-01] [SUA PVLBL-MOVE-01] (<Ade>/<kj>/<BO> da chuyen sang nhan RV1; phan rong -> bo ca dau cach; <ice2> luon co, thieu -> "-"); <kj> = (RV1 - Tenkan-sen) / spread, so nguyen, thieu -> "-" (_pvKjStr) [SUA PVLBL-KJ-04]; <Ade> = (RV1 - EMA Pivot) / spread [SUA PVLBL-ADE-03]; [<UpA>/<DnA>] nam o nhan (O+C)/2 (AptOpenMkTfTxt()).
-      // [SUA PVLBL-TRIM-01] Khoi ngoac nhon nhan Pivot = {<en> <T3|G3> <gmh>}: BO <N><↑/↓> va <ice2> (<N><↑/↓> / <ice2> con o nhan RV1 / (O+C)/2); cac phan cach nhau 1 dau cach, phan rong bi bo; ca 3 phan rong -> bo luon ngoac nhon.
+      // [SUA UPA-03] Khoi ngoac nhon nhan Pivot = {<en> <N><↑/↓><ice2><T|G> <gmh>} [SUA PVLBL-MOVE-02] (<IMB><LVN> chuyen sang nhan (O+C)/2) [SUA PVRUN-02] [SUA PVLBL-ORD-02] [SUA PVLBL-KJ-01] [SUA PVLBL-MOVE-01] (<Ade>/<kj>/<BO> da chuyen sang nhan RV1; phan rong -> bo ca dau cach; <ice2> luon co, thieu -> "-"); <kj> = (RV1 - Tenkan-sen) / spread, so nguyen, thieu -> "-" (_pvKjStr) [SUA PVLBL-KJ-04]; <Ade> = (RV1 - EMA Pivot) / spread [SUA PVLBL-ADE-03]; [<UpA>/<DnA>] nam o nhan (O+C)/2 (AptOpenMkTfTxt()).
+      // [SUA PVLBL-TRIM-01] Khoi ngoac nhon nhan Pivot = {<en> <T|G> <gmh>}: BO <N><↑/↓> va <ice2> (<N><↑/↓> / <ice2> con o nhan RV1 / (O+C)/2); cac phan cach nhau 1 dau cach, phan rong bi bo; ca 3 phan rong -> bo luon ngoac nhon.
       string _pvBlkTxt = _pvEnTxt;
       if(_pvPatTxt != "")
          _pvBlkTxt += ((_pvBlkTxt != "") ? " " : "") + _pvPatTxt;
