@@ -18524,19 +18524,6 @@ void SpmStatsDraw()
    // bang 1 (GIA LAP) ngay duoi bang nut khung M1..MN1
    StPaint("ST_", x, y0, rows, cols, g_stTxt, g_stClr, g_stRowsUsed);
 
-   // [SUA ELLIOTT-01] bang SONG ELLIOTT 5 + ABC SAT DUOI bang GIA LAP (cung X, cung be rong; bang GIA LAP cao g_stRowsUsed * 13 + 6 px, xem StPaint()), tinh lai moi 5 giay
-   if(InpShowElliottTable)
-     {
-      if(g_ewLast == 0 || TimeLocal() - g_ewLast >= 5)
-        {
-         EwBuild();
-         g_ewLast = TimeLocal();
-        }
-      StPaint("EW_", x, y0 + g_stRowsUsed * 13 + 6 + 4, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed);
-     }
-   else
-      EwDeleteObjs();
-
    if(g_rtLast == 0 || TimeLocal() - g_rtLast >= 5)
      {
       RtBuild();
@@ -18548,6 +18535,41 @@ void SpmStatsDraw()
 
    // bang nut BAT / TAT thang 19 muc SAT DUOI bang TK THAT (bang RT_ cao g_rtRowsUsed * 13 + 6 px, xem StPaint())
    LvlSrcPanelDraw(x2, y0 + g_rtRowsUsed * 13 + 6, w);
+
+   // [SUA ELLIOTT-01] bang SONG ELLIOTT 5 + ABC: mac dinh SAT DUOI bang GIA LAP (cung X, cung be rong; bang GIA LAP cao g_stRowsUsed * 13 + 6 px, xem StPaint()), tinh lai moi 5 giay.
+   //   [SUA ELLIOTT-03] Neu day bang vuot chieu cao chart (nen khong thay) -> chuyen sang COT THU 3 (ben canh bang TK THAT) tai cung Y cua 2 bang tren; van khong du cho -> day bang sat day chart.
+   if(InpShowElliottTable)
+     {
+      if(g_ewLast == 0 || TimeLocal() - g_ewLast >= 5)
+        {
+         EwBuild();
+         g_ewLast = TimeLocal();
+        }
+      const int  ewH  = g_ewRowsUsed * 13 + 6;
+      const long chH  = ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
+      int ewX = x;
+      int ewY = y0 + g_stRowsUsed * 13 + 6 + 4;
+      string ewWhere = "duoi bang GIA LAP";
+      if(chH > 0 && ewY + ewH > (int)chH)
+        {
+         ewX = right ? x2 - (w + 6) : x2 + w + 6;   // cot thu 3, ben canh bang TK THAT
+         if(ewX < 0) ewX = 0;
+         ewY = y0;
+         ewWhere = "cot thu 3 (khong du cho duoi bang GIA LAP)";
+         if(ewY + ewH > (int)chH)
+            ewY = MathMax(0, (int)chH - ewH);
+        }
+      StPaint("EW_", ewX, ewY, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed);
+      static string s_ewLog = "";
+      const string ewLogNow = ewWhere + " x=" + IntegerToString(ewX) + " y=" + IntegerToString(ewY) + " hang=" + IntegerToString(g_ewRowsUsed) + " chart cao=" + IntegerToString((int)chH);
+      if(ewLogNow != s_ewLog)
+        {
+         s_ewLog = ewLogNow;
+         Print("[EW] Bang song Elliott: ", ewLogNow);
+        }
+     }
+   else
+      EwDeleteObjs();
   }
 
 //==================================================================
