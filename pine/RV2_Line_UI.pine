@@ -1704,7 +1704,7 @@ rvLvEmaR(float rawClosed, bool upd, float rawRun) =>
 //  [SUA ELLIOTT-PINE-01] BANG THONG KE SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (port tu bang "SONG ELLIOTT 5+ABC (PP RV1)" cua AutoPositionTool_UI.mq5)
 //  NGUON : muc PP (lvl 0 Woodie) cua thang 19 muc RV1 ("nen RV1" cua khung T, giong rvTfCalc() / rvLvEmaR()): chuoi = EMA(Pe) cua PP tren cac nen RV1 DA DONG (toi da EW_PTS = 100) + nen dang chay; RSI = RSI(Pe, Wilder) cua CHINH chuoi do.
 //          Pe = o "Chu ky Pe" (ccPe) = chu ky EMA = chu ky RSI, nen RSI cua bang KHOP voi <RSI> tren thang RV1 khi cung Pe (lech vai don vi vi bang dung chuoi dai hon).
-//  KHONG THEM request.security: ket qua tinh NGAY TRONG 14 request cua rvTfCalc() (script da o sat gioi han 40 request), chi o nen cuoi cua du lieu nguon; tra ve qua truong `ew` (array<float>) cua RvOut.
+//  KHONG THEM request.security: chuoi PP lay NGAY TRONG 14 request cua rvTfCalc() (script da o sat gioi han 40 request), tra ve qua truong `ew` (array<float>) cua RvOut; detector chay o cuoi script (1 vi tri goi, khong nhan ban theo 14 request).
 //  DO SONG: ZigZag nhieu nguong (3% / 4.5% / 6% / 9% / 13% / 20% bien do cua so) -> thu tung diem bat dau (toi da 9 diem cuoi): tu DAY = Elliott TANG, tu DINH = Elliott GIAM (lat dau gia, RSI -> 100 - RSI) ->
 //          luat gia (ewLegOk) + ti le dien hinh (ewTypical) + luat RSI (ewRsiChecks, phai khop TOAN BO luat kiem duoc) + cau truc chiem >= 45% bien do cua so + cuc tri cuoi cach nay <= 12 nen. Buoc 0->1 / 1->2 khong duoc bao (EW_MINLEG = 3).
 //  GOI Y Pe: thu lan luot 8 Pe (9, 14, 21, 26, 28, 30, 36, 40), dem so khung co song ro rang -> goi y Pe tot nhat de ban doi o "Chu ky Pe" (bang KHONG tu doi Pe).
@@ -1722,7 +1722,6 @@ const int EW_MAXN   = 128
 const int EW_MAXLEG = 8
 const int EW_MAXPIV = 140
 const int EW_MINLEG = 3     // so song toi thieu de bao (2->3 tro di)
-const int EW_OUTN   = 34    // do dai mang ket qua `ew` cua moi khung (xem ewCompute())
 array<int> ewPes = array.from(9, 14, 21, 26, 28, 30, 36, 40)
 
 type EwRes
@@ -2016,50 +2015,22 @@ ewRsi(array<float> sr, int n, int pr) =>
                 array.set(r, t, aL == 0.0 ? 100.0 : 100.0 - 100.0 / (1.0 + aG / aL))
     r
 
-// Chay detector cho 1 Pe: pp = PP cac nen RV1 DA DONG (CU NHAT truoc), runPP = PP nen RV1 DANG CHAY. Chuoi = EMA(pe) cua PP (seed = gia tri dau) + diem cuoi la nen dang chay.
-ewRunPe(array<float> pp, float runPP, int pe) =>
-    int   m  = array.size(pp)
-    int   n  = m + 1
+// Chay detector cho 1 Pe: pa = PP cac nen RV1 DA DONG (CU NHAT truoc) + PP nen RV1 DANG CHAY o cuoi. Chuoi = EMA(pe) cua PP (seed = gia tri dau); diem cuoi = nen dang chay.
+// (Goi 1 LAN o cuoi script, o vong lap qua 14 khung x 9 Pe, de khong bi nhan ban 14 lan trong 14 request.security -> tranh vuot gioi han token cua TradingView.)
+ewRunPe(array<float> pa, int pe) =>
+    int   n  = array.size(pa)
+    int   m  = n - 1
     float aE = 2.0 / (pe + 1.0)
     array<float> ser = array.new_float(n, 0.0)
     float e = 0.0
-    for t = 0 to m - 1
-        float v = array.get(pp, t)
+    for t = 0 to m
+        float v = array.get(pa, t)
         e := t == 0 ? v : aE * v + (1.0 - aE) * e
         array.set(ser, t, e)
-    array.set(ser, m, aE * runPP + (1.0 - aE) * e)
-    array<float> rsi = ewRsi(ser, n, pe)
-    ewAnalyze(ser, rsi, n, pe)
-
-// Ket qua cua 1 khung -> mang phang EW_OUTN so (goi TRONG request.security, chi o nen cuoi cua du lieu nguon):
-//   [0] = 1 neu du du lieu (>= EW_MINPTS nen RV1 da dong), [1] = so nen RV1 da dong dang co
-//   [2..9] = song tim thay theo tung Pe cua ewPes (dau = huong: + TANG / - GIAM, do lon = so song 1..8; 0 = khong co song)
-//   [10] = 1 neu co song theo Pe DANG DUNG (ccPe), [11] dir, [12] wave, [13] chk, [14] pass, [15] RSI hien tai, [16..24] gia diem 0..8, [25..33] RSI diem 0..8 (-1 = chua du nen)
-ewCompute(array<float> pp, float runPP) =>
-    array<float> out = array.new_float(EW_OUTN, 0.0)
-    int m = array.size(pp)
-    array.set(out, 1, float(m))
-    if m >= EW_MINPTS and not na(runPP)
-        array.set(out, 0, 1.0)
-        if ewScanOn
-            for k = 0 to 7
-                EwRes rk = ewRunPe(pp, runPP, array.get(ewPes, k))
-                array.set(out, 2 + k, rk.ok ? float(rk.dir * rk.wave) : 0.0)
-        EwRes rc = ewRunPe(pp, runPP, ccPe)
-        if rc.ok
-            array.set(out, 10, 1.0)
-            array.set(out, 11, float(rc.dir))
-            array.set(out, 12, float(rc.wave))
-            array.set(out, 13, float(rc.chk))
-            array.set(out, 14, float(rc.pass))
-            array.set(out, 15, rc.rsiNow)
-            for i = 0 to 8
-                array.set(out, 16 + i, array.get(rc.px, i))
-                array.set(out, 25 + i, array.get(rc.rs, i))
-    out
+    ewAnalyze(ser, ewRsi(ser, n, pe), n, pe)
 
 // 1 khung T (tfs = chuoi khung T, winTfs = khung cua so max) tinh tren chuoi NGUON (goi TRONG request.security).
-// Tra ve [RV2 hien tai, S$, Z$, Smax, Zmax, thieu_cua_so (1.0 = cua so chua tron), RV1 hien tai, chi so <TenMuc> (0..18; -1 = thieu) cua nhan (O+C)/2 theo thang "nen RV1", ket qua song Elliott (array<float>, xem ewCompute(); na khi khong o nen cuoi)]
+// Tra ve [RV2 hien tai, S$, Z$, Smax, Zmax, thieu_cua_so (1.0 = cua so chua tron), RV1 hien tai, chi so <TenMuc> (0..18; -1 = thieu) cua nhan (O+C)/2 theo thang "nen RV1", chuoi PP Elliott (array<float>: PP nen RV1 da dong + nen dang chay; na khi khong o nen cuoi)]
 rvTfCalc(string tfs, string winTfs, int keepN) =>   // [SUA ZSWIN-PINE-01] keepN = so cua so TRUOC giu lai (0 / 1 / 2)
     float aR = 2.0 / (period + 1.0)
     bool chg = timeframe.change(tfs)                   // nen nguon dau tien cua moi nen khung T
@@ -2157,7 +2128,7 @@ rvTfCalc(string tfs, string winTfs, int keepN) =>   // [SUA ZSWIN-PINE-01] keepN
             rvLvBest := i
     float rvRsB = rvLvBest >= 0 ? array.get(lvRs, rvLvBest) : na      // [SUA RV1RSI-PINE-01] <RSI> / <dRSI> cua muc <TenMuc> (rvLvBest)
     float rvDrB = rvLvBest >= 0 ? array.get(lvDr, rvLvBest) : na
-    // [SUA ELLIOTT-PINE-01] chuoi PP (lvl 0) cac nen RV1 DA DONG cua khung (CU NHAT truoc, toi da EW_PTS) + ket qua detector Elliott (chi tinh o nen cuoi cua du lieu nguon). ewLT = thoi diem nen da nap -> khong nap trung khi nen cuoi cap nhat nhieu tick.
+    // [SUA ELLIOTT-PINE-01] chuoi PP (lvl 0) cac nen RV1 DA DONG cua khung (CU NHAT truoc, toi da EW_PTS); o nen cuoi cua du lieu nguon tra ve ban sao + PP nen dang chay (detector chay o cuoi script, ngoai request). ewLT = thoi diem nen da nap -> khong nap trung khi nen cuoi cap nhat nhieu tick.
     var array<float> ewPP = array.new_float()
     var array<int>   ewLT = array.new_int(1, 0)
     if ewOn and updL and array.get(ewLT, 0) != time
@@ -2167,7 +2138,8 @@ rvTfCalc(string tfs, string winTfs, int keepN) =>   // [SUA ZSWIN-PINE-01] keepN
             array.shift(ewPP)
     array<float> ewOut = na
     if ewOn and bar_index == last_bar_index and not na(h0) and not na(l0) and not na(c0)
-        ewOut := ewCompute(ewPP, ccWoodie(0, h0, l0, c0))
+        ewOut := array.copy(ewPP)
+        array.push(ewOut, ccWoodie(0, h0, l0, c0))
     [rv2Now, sNow, zNow, sMx, zMx, reached ? 0.0 : 1.0, v, rvLvBest, rvRsB, rvDrB, ewOut]
 
 type RvOut
@@ -2181,7 +2153,7 @@ type RvOut
     int lv
     float rs
     float dr
-    array<float> ew         // [SUA ELLIOTT-PINE-01] ket qua song Elliott cua khung (ewCompute()); na truoc nen cuoi
+    array<float> ew         // [SUA ELLIOTT-PINE-01] chuoi PP-RV1 cua khung (PP nen da dong + nen dang chay); na truoc nen cuoi
 
 rvTfPack(string tfs, string winTfs, int keepN) =>
     [p, sv, zv, sm, zm, tr, r, lv, rs, dr, ew] = rvTfCalc(tfs, winTfs, keepN)
@@ -2270,80 +2242,20 @@ ewArrOf(int i) =>
         12 => rvEw(rvO_1w)
         => rvEw(rvO_1nm)
 
+// Chu cua bang (tra theo bang, wave = 1..8; dr > 0 = TANG): buoc, y nghia, moc GIA (tien to + diem px[] lay gia), moc RSI.
 ewStepName(int wave) =>
-    string s = "B->C"
-    if wave == 1
-        s := "0->1"
-    else if wave == 2
-        s := "1->2"
-    else if wave == 3
-        s := "2->3"
-    else if wave == 4
-        s := "3->4"
-    else if wave == 5
-        s := "4->5"
-    else if wave == 6
-        s := "5->A"
-    else if wave == 7
-        s := "A->B"
-    s
+    array.get(array.from("0->1", "1->2", "2->3", "3->4", "4->5", "5->A", "A->B", "B->C"), wave - 1)
 
 ewMeaning(int dr, int wave) =>
-    bool up = dr > 0
-    string s = up ? "song C xuong" : "song C len"
-    if wave == 1
-        s := "bat dau, luc con yeu"
-    else if wave == 2
-        s := up ? "dieu chinh thuong" : "hoi binh thuong"
-    else if wave == 3
-        s := "song 3 manh nhat"
-    else if wave == 4
-        s := up ? "dieu chinh nong" : "hoi nong"
-    else if wave == 5
-        s := up ? "song day cuoi" : "song giam cuoi"
-    else if wave == 6
-        s := up ? "dieu chinh A" : "hoi A"
-    else if wave == 7
-        s := up ? "hoi B" : "B giam lai"
-    s
+    array.get(dr > 0 ? array.from("bat dau, luc con yeu", "dieu chinh thuong", "song 3 manh nhat", "dieu chinh nong", "song day cuoi", "dieu chinh A", "hoi B", "song C xuong") : array.from("bat dau, luc con yeu", "hoi binh thuong", "song 3 manh nhat", "hoi nong", "song giam cuoi", "hoi A", "B giam lai", "song C len"), wave - 1)
 
-// Moc GIA: dieu kien de GIU DUNG mau hinh o buoc hien tai (px[] = gia cac diem 0..wave).
+// Moc GIA: dieu kien de GIU DUNG mau hinh o buoc hien tai (px[] = gia cac diem 0..wave; vuot = phai vuot, ko = khong duoc).
 ewPriceRule(int dr, int wave, array<float> px) =>
-    bool up = dr > 0
-    string s = (up ? "thung day A " : "vuot dinh A ") + str.tostring(array.get(px, 6), format.mintick)
-    if wave == 1 or wave == 2
-        s := (up ? "ko thung day s0 " : "ko vuot dinh s0 ") + str.tostring(array.get(px, 0), format.mintick)
-    else if wave == 3
-        s := (up ? "vuot dinh s1 " : "thung day s1 ") + str.tostring(array.get(px, 1), format.mintick)
-    else if wave == 4
-        s := (up ? "ko thung dinh s1 " : "ko vuot day s1 ") + str.tostring(array.get(px, 1), format.mintick)
-    else if wave == 5
-        s := (up ? "vuot dinh s3 " : "thung day s3 ") + str.tostring(array.get(px, 3), format.mintick)
-    else if wave == 6
-        s := (up ? "thung day s4 " : "vuot dinh s4 ") + str.tostring(array.get(px, 4), format.mintick)
-    else if wave == 7
-        s := (up ? "ko vuot dinh s5 " : "ko thung day s5 ") + str.tostring(array.get(px, 5), format.mintick)
-    s
+    array.get(dr > 0 ? array.from("ko thung day s0 ", "ko thung day s0 ", "vuot dinh s1 ", "ko thung dinh s1 ", "vuot dinh s3 ", "thung day s4 ", "ko vuot dinh s5 ", "thung day A ") : array.from("ko vuot dinh s0 ", "ko vuot dinh s0 ", "thung day s1 ", "ko vuot day s1 ", "thung day s3 ", "vuot dinh s4 ", "ko thung day s5 ", "vuot dinh A "), wave - 1) + str.tostring(array.get(px, array.get(array.from(0, 0, 1, 1, 3, 4, 5, 6), wave - 1)), format.mintick)
 
 // Moc RSI "thuong" cua buoc hien tai.
 ewRsiRule(int dr, int wave) =>
-    bool up = dr > 0
-    string s = up ? "<40, co the phan ky duong" : ">60, co the phan ky am"
-    if wave == 1
-        s := up ? ">60 tang manh" : "<40 giam manh"
-    else if wave == 2
-        s := up ? "ve 40-50 (co khi <40)" : "hoi 50-60 (co khi >60)"
-    else if wave == 3
-        s := up ? ">70, giu cao lau" : "<30, giu thap lau"
-    else if wave == 4
-        s := up ? "giu tren 50" : "ko qua 50-55"
-    else if wave == 5
-        s := up ? "dinh < s3 (phan ky am)" : "day > s3 (phan ky duong)"
-    else if wave == 6
-        s := up ? "xuong duoi 50" : "len tren 50"
-    else if wave == 7
-        s := up ? "hoi yeu, ko qua s5" : "yeu, ko duoi day s5"
-    s
+    array.get(dr > 0 ? array.from(">60 tang manh", "ve 40-50 (co khi <40)", ">70, giu cao lau", "giu tren 50", "dinh < s3 (phan ky am)", "xuong duoi 50", "hoi yeu, ko qua s5", "<40, co the phan ky duong") : array.from("<40 giam manh", "hoi 50-60 (co khi >60)", "<30, giu thap lau", "ko qua 50-55", "day > s3 (phan ky duong)", "len tren 50", "yeu, ko duoi day s5", ">60, co the phan ky am"), wave - 1)
 
 ewPtName(int i) =>
     i == 6 ? "A" : (i == 7 ? "B" : (i == 8 ? "C" : "s" + str.tostring(i)))
@@ -2358,26 +2270,30 @@ if ewOn and drawOn and barstate.islast
     color cMid = color.rgb(240, 200, 90)
     color cHd  = color.rgb(150, 150, 150)
 
-    // (1) dem so khung co song theo tung Pe (8 Pe) + chi tiet theo Pe DANG DUNG (ccPe)
+    // (1) detector cho tung khung: 8 Pe (dem so khung co song) + Pe DANG DUNG ccPe (chi tiet de ve hang)
     array<int> cntK = array.new_int(8, 0)
     array<int> scrK = array.new_int(8, 0)
     int curCnt = 0
     int curScr = 0
-    array<int> showI = array.new_int()          // khung co song theo Pe dang dung
-    array<int> lowI  = array.new_int()          // khung thieu du lieu (< EW_MINPTS nen RV1 da dong)
+    array<int>   showI = array.new_int()        // khung co song theo Pe dang dung
+    array<EwRes> showR = array.new<EwRes>()
+    array<int>   lowI  = array.new_int()        // khung thieu du lieu (< EW_MINPTS nen RV1 da dong)
     for i = 0 to 13
         array<float> a0 = ewArrOf(i)
-        bool has = not na(a0) and array.size(a0) >= EW_OUTN and array.get(a0, 0) == 1.0
+        bool has = not na(a0) and array.size(a0) > EW_MINPTS
         if has
-            for k = 0 to 7
-                float w = array.get(a0, 2 + k)
-                if w != 0.0
-                    array.set(cntK, k, array.get(cntK, k) + 1)
-                    array.set(scrK, k, array.get(scrK, k) + int(math.abs(w)))
-            if array.get(a0, 10) == 1.0
-                curCnt += 1
-                curScr += int(array.get(a0, 12))
-                array.push(showI, i)
+            for k = 0 to 8
+                if k == 8 or ewScanOn
+                    EwRes rr = ewRunPe(a0, k < 8 ? array.get(ewPes, k) : ccPe)
+                    if rr.ok
+                        if k < 8
+                            array.set(cntK, k, array.get(cntK, k) + 1)
+                            array.set(scrK, k, array.get(scrK, k) + rr.wave)
+                        else
+                            curCnt += 1
+                            curScr += rr.wave
+                            array.push(showI, i)
+                            array.push(showR, rr)
         else
             array.push(lowI, i)
 
@@ -2438,26 +2354,25 @@ if ewOn and drawOn and barstate.islast
     else
         for j = 0 to nShow - 1
             int ti = array.get(showI, j)
-            array<float> a1 = ewArrOf(ti)
-            int  dr = int(array.get(a1, 11))
-            int  wv = int(array.get(a1, 12))
+            EwRes rw = array.get(showR, j)
+            int  dr = rw.dir
+            int  wv = rw.wave
             bool up = dr > 0
-            array<float> px = array.slice(a1, 16, 25)
-            string rsTx = "nay " + str.tostring(math.round(array.get(a1, 15))) + " ("
+            string rsTx = "nay " + str.tostring(math.round(rw.rsiNow)) + " ("
             int  q0 = math.max(1, wv - 2)
             bool firstQ = true
             for q = q0 to wv
-                float rq = array.get(a1, 25 + q)
+                float rq = array.get(rw.rs, q)
                 if rq >= 0.0
                     rsTx += (firstQ ? "" : " ") + ewPtName(q) + " " + str.tostring(math.round(rq))
                     firstQ := false
             rsTx += ")"
-            color cRow = array.get(a1, 14) == array.get(a1, 13) ? (up ? cUp : cDn) : cMid   // vang = RSI chua khop het luat
+            color cRow = rw.pass == rw.chk ? (up ? cUp : cDn) : cMid   // vang = RSI chua khop het luat
             int r0 = 3 + j
             table.cell(ewTbl, 0, r0, array.get(eNm, ti), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
             table.cell(ewTbl, 1, r0, (up ? "TANG " : "GIAM ") + ewStepName(wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
             table.cell(ewTbl, 2, r0, ewMeaning(dr, wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
-            table.cell(ewTbl, 3, r0, "Gia " + ewPriceRule(dr, wv, px), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 3, r0, "Gia " + ewPriceRule(dr, wv, rw.px), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
             table.cell(ewTbl, 4, r0, "RSI: " + ewRsiRule(dr, wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
             table.cell(ewTbl, 5, r0, rsTx, text_color = cRow, text_size = ewSize, text_halign = text.align_left)
     if nLow > 0
