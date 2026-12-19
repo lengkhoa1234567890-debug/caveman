@@ -2685,7 +2685,6 @@ string AptOwPctText(const double px);   // khai bao truoc: than ham nam o duoi (
 bool AptLvlSrcAll(const int src, const int tfi, const ENUM_TIMEFRAMES tf, double &px[], double &refPx, string &lvW[]);   // [SUA RVW-LVL-01] khai bao truoc: than ham nam o duoi (<RV1W%> / <RV2W%> cua nhan RV1 / RV2)
 bool   IchiTsLvlAll(const int idx, const ENUM_TIMEFRAMES tf, double &outPx[], double &outRsi[]);   // [SUA IMBFMT-06] khai bao truoc: than ham nam o duoi (<TenMuc> cua nhan Ts)
 bool   IchiTenkanNow(const ENUM_TIMEFRAMES tf, double &outTs);   // [SUA IMBICE-01] khai bao truoc: than ham nam o duoi (Tenkan-sen hien tai cua khung (nhan Ts / thang Ts))
-string AptKjPctOnlyTxt(const ENUM_TIMEFRAMES tf);   // [SUA UPA-03] khai bao truoc: than ham nam canh AptKjDiffTxt() (chi "<kj>%", khong kem +max/-max)
 string AptKjDiffTxt(const ENUM_TIMEFRAMES tf);   // [SUA TSKJ-01] khai bao truoc: than ham nam o duoi, canh IchiKijunNow() (<(Ask+Bid)/2 - Kijun-sen> cua nhan Ts + thang Ts)
 
 void AptZsSndUiRefresh();   // khai bao truoc: than ham nam o khoi bang nut (canh CreatePatUi)
@@ -4767,7 +4766,6 @@ bool AptHvnHas(const int idx,const ENUM_TIMEFRAMES tf,const double px=0.0)
   }
 
 string AptOpenRunTxt(const ENUM_TIMEFRAMES tf);   // [SUA PVRUN-01] khai bao truoc: than ham nam o AptOpenMkDraw() (<N><↑/↓> dung o nhan Pivot va cot Open)
-string AptOpenMkIce2Txt(const int ti);   // [SUA PATICE2-01] khai bao truoc: than ham nam o AptOpenMkTfTxt() (dung o nhan cuoi duong mau hinh)
 string M1LvnColRunTxt(const int k, const int s);   // [SUA DOTRUN-01] khai bao truoc: than ham o cot nhan tren dinh nen 1m (dung o chu <N><↑/↓><ice2> tren than nen 1m)
 
 // [SUA LVNH-02] <LVN>: GIA px (px <= 0 -> Bid) trong vung LVN -> "<pct>L" (cung AptLvnPushStr()); con lai (ke ca vung HVN) -> "".
@@ -10807,7 +10805,6 @@ string g_opnRv1RsiStr[14];   // [SUA RV1RSI-02] "<RSI>/<dRSI>" (tinh tu chuoi EM
 //--- [SUA LVLRV1-01] thang 19 muc "NEN RV1" cua khung dang chon (do DrawRv2RsiLabels() cap nhat, doc boi AptLvlSrcAll() src = 2): moi muc = AptRvPivotEmaNow(useRv2 = false)
 double g_rv1LvPx [14][APT_S1_LVL_COUNT];
 string g_rv1LvW  [14][APT_S1_LVL_COUNT];
-double g_rv1LvRef[14];
 bool   g_rv1LvOk [14];
 string g_rv1LvRsi[14][APT_S1_LVL_COUNT];   // [SUA RV1RSI-01] "<RSI>/<dRSI>" RIENG TUNG MUC cua thang RV1 (RSI(APT_S1_RSI_PERIOD, Wilder) cua chuoi EMA muc tren "nen RV1", cung cach nut Pv); "" = thieu; do DrawRv2RsiLabels() ghi cung luc g_rv1LvW
 
@@ -11036,21 +11033,6 @@ int AptOpenRunNAt(const ENUM_TIMEFRAMES tf, const int b)
   }
 
 // Cac phan cua nhan (O+C)/2 duoc ghep trong AptOpenMkTfTxt(); cac ham phu dung o day.
-// [SUA OPNICE2-01] <ice2> cua nhan (O+C)/2 cua khung g_tfList[ti]: round(((O+C)/2 - S9) / (R9 - S9) * 100) + "%", (O+C)/2 = (Open + Close) / 2 cua nen DANG CHAY (AptPvIceRefPx(), cung gia dat nhan);
-//   S9 / R9 = muc 18 / 9 cua thang "nen Ts" (IchiTsLvlAll(), cung <ice2> cua nhan Pivot); khong kep; thieu gia / thang / R9 <= S9 -> "" (bo khoi nhan).
-string AptOpenMkIce2Txt(const int ti)
-  {
-   if(ti < 0 || ti >= 14)
-      return "";
-   const double mid = AptPvIceRefPx(g_tfList[ti]);
-   if(!(mid > 0.0))
-      return "";
-   double lv[], rs[];
-   if(!IchiTsLvlAll(ti, g_tfList[ti], lv, rs) || ArraySize(lv) < 19 || !(lv[9] > 0.0) || !(lv[18] > 0.0) || !(lv[9] > lv[18]))
-      return "";
-   return AptIce2Disp((int)MathRound((mid - lv[18]) / (lv[9] - lv[18]) * 100.0));   // [SUA ICE2-NEG-01]
-  }
-
 #define APT_ORV2_DEC 1   // so chu so thap phan co dinh cua <ORV2> (vd +0.5 / -0.5), khong phu thuoc InpZsDecimals
 string AptZsFmt(const double v, const int dec);   // [SUA ORV2-02] khai bao truoc: than ham nam o khoi Z$ / S$ (AptZsTxt())
 
@@ -11640,7 +11622,7 @@ bool AptLvlSrcAll(const int src, const int tfi, const ENUM_TIMEFRAMES tf, double
         }
       if(!(px[0] > 0.0))
          return false;
-      refPx = AptPvIceRefPx(tf);   // [SUA LVLRV1-02] muc to mau thang RV1 = gan (O+C)/2 cua nen DANG CHAY (cung gia nhan (O+C)/2, AptPvIceRefPx()), khong con gan RV1 (g_rv1LvRef[])
+      refPx = AptPvIceRefPx(tf);   // [SUA LVLRV1-02] muc to mau thang RV1 = gan (O+C)/2 cua nen DANG CHAY (cung gia nhan (O+C)/2, AptPvIceRefPx()), khong con gan RV1
       return true;
      }
 
@@ -12038,8 +12020,6 @@ void AptLvlLadderDraw(const int src, const int fs)
    const string lvKjTxt = (src == 1) ? AptKjDiffTxt(tf) : "";
    // [SUA LVLRUN-01] <N><↑/↓> cua khung dang chon (so nen khung cung chieu lien tiep, doji -> ""), ghi tren CHU cua thang Ts (src = 1) va RV1 (src = 4)
    const string lvRunTxt = (src == 1 || src == 2) ? AptOpenRunTxt(tf) : "";
-   // [SUA LVLORV2-01] <ORV2> (AptOrv2Txt(): (O+C)/2 - RV2 cua khung, co dau +/-; cung 1 gia tri cho ca 19 muc) ghi tren CHU cua thang Ts (src = 1) va RV1 (src = 4); thieu -> bo
-   const string lvOrv2Txt = (src == 1 || src == 2) ? AptOrv2Txt(tfi) : "";
    // [SUA LVLBO-01] <BO> = (O+C)/2[0] - (O+C)/2[1] cua khung (AptBoMidTxt(): co dau +/-, 1 chu so thap phan; cung 1 gia tri cho ca 19 muc + cac moc Fibonacci) ghi tren CHU thang Ts / RV1 THAY <ORV2>; thieu -> bo
    const string lvBoMidTxt = (src == 1 || src == 2) ? AptBoMidTxt(tfi) : "";
    for(int lvl = 0; lvl < APT_S1_LVL_COUNT; lvl++)
@@ -13470,7 +13450,6 @@ void DrawRv2RsiLabels()
                   g_rv1LvW [_rv2LblUdIdx][_l1] = _lv1TmpW [_l1];
                   g_rv1LvRsi[_rv2LblUdIdx][_l1] = _lv1TmpRsi[_l1];   // [SUA RV1RSI-01]
                  }
-               g_rv1LvRef[_rv2LblUdIdx] = rv[0];
               }
             g_rv1LvOk[_rv2LblUdIdx] = _lv1Ok;
            }
@@ -17123,14 +17102,6 @@ string AptKjDiffTxt(const ENUM_TIMEFRAMES tf)
    return DoubleToString(((ask + bid) / 2.0 - kj) / kj * 100.0, 2) + "% " + AptKjMaxTxt(tf);
   }
 
-//--- [SUA UPA-03] chi phan <kj>% cua AptKjDiffTxt() (nhan Pivot khong hien +<max>%/-<max>%): "-0.15%"; thieu -> "-".
-string AptKjPctOnlyTxt(const ENUM_TIMEFRAMES tf)
-  {
-   const string full = AptKjDiffTxt(tf);   // "<kj>% +<max>%/-<max>%" hoac "-"
-   const int sp = StringFind(full, " ");
-   return (sp > 0) ? StringSubstr(full, 0, sp) : full;
-  }
-
 //--- THANG 19 MUC WOODIE CUA TENKAN-SEN ("NEN Ts") cua khung g_tfList[idx]: chuoi Tenkan-sen dong vai nen gia.
 //    ten[s] = Tenkan-sen cua nen DA DONG thu s + 1 = (max High + min Low cua TFS_ICHI_TENKAN nen s + 1..s + 9) / 2 (s = 0 = nen da dong gan nhat, s tang dan = lui ve qua khu).
 //    "Nen Ts" s: Close = ten[s], Open = ten[s + 1], High = max(Open, Close), Low = min(Open, Close); muc Woodie (AptWoodieLevelValue, 0 = PP, 1..9 = R1..R9, 10..18 = S1..S9)
@@ -17810,7 +17781,6 @@ struct SEwRes
    int    wave;                  // so song DA CO diem: 1..5 = song 1..5, 6 = A, 7 = B, 8 = C (song cuoi = song DANG CHAY / vua xong)
    double px[EW_MAXLEG + 1];     // gia THAT (PP-RV1) cua diem 0..wave
    double rs[EW_MAXLEG + 1];     // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
-   int    ix[EW_MAXLEG + 1];     // vi tri (theo thoi gian, 0 = cu nhat) cua diem 0..wave
    int    chk;                   // so luat RSI da kiem
    int    pass;                  // so luat RSI khop
    int    score;
@@ -18042,7 +18012,6 @@ void EwTryT(const double &p[], const double &r[], const int n, const int period,
         {
          best.px[i] = pv[s + i];
          best.rs[i] = rv[i] ? r[pi[s + i]] : -1.0;
-         best.ix[i] = pi[s + i];
         }
       best.rsiNow = r[n - 1];
      }
@@ -18531,14 +18500,12 @@ void SpmStatsDraw()
       const int  rtBottom = y0 + g_rtRowsUsed * 13 + 6 + 2 * (h + g);   // nhu LvlSrcPanelDraw(): hang nut Pv / Ts / RV1 + nut Snd Mk
       int ewX = x;
       int ewY = MathMax(stBottom, rtBottom) + 4;
-      string ewWhere = "duoi cum bang";
       if(chH > 0 && ewY + ewH > (int)chH)
         {
          ewX = right ? x2 - (w + 6) : x2 + w + 6;
          if(ewX < 0)
             ewX = 0;
          ewY = y0;
-         ewWhere = "cot thu 3 (khong du cho duoi cum bang)";
          if(ewY + ewH > (int)chH)
             ewY = MathMax(0, (int)chH - ewH);
         }
@@ -18554,13 +18521,6 @@ void SpmStatsDraw()
       const int xB = right ? ewX : ewX + wA;
       StPaint("EW_", xA, ewY, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed, wA);
       StPaint("EX_", xB, ewY, g_exRows, g_exCols, g_exTxt, g_exClr, g_ewRowsUsed, wB);
-      static string s_ewLog = "";
-      const string ewLogNow = ewWhere + " x=" + IntegerToString(ewX) + " y=" + IntegerToString(ewY) + " rong=" + IntegerToString(wA) + "+" + IntegerToString(wB) + " hang=" + IntegerToString(g_ewRowsUsed) + " chart cao=" + IntegerToString((int)chH);
-      if(ewLogNow != s_ewLog)
-        {
-         s_ewLog = ewLogNow;
-         Print("[EW] Bang song Elliott: ", ewLogNow);
-        }
      }
    else
       EwDeleteObjs();
