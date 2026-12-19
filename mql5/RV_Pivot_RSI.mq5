@@ -29,8 +29,8 @@
 //|     Nhan cuoi duong ghi "Ts:<RSI>"; nut chon muc Pivot / TenMuc va   |
 //|     <diffavg> khong ap dung. Duong gia = chinh duong Tenkan-sen.     |
 //|   - [SUA TS-01] Ve DUONG TENKAN-SEN cua khung tinh len cua so chinh|
-//|     (bac thang: moi nen khung tinh 1 doan ngang), cap nhat theo    |
-//|     tick (InpTsLine).                                              |
+//|     (duong lien noi cac nen; khong ve neu nguon Ts: duong chinh da la |
+//|     Tenkan-sen), cap nhat theo tick (InpTsLine).                      |
 //|   - [SUA EW-01] SONG ELLIOTT 5 + ABC (cung bo do cua AutoPositionTool_|
 //|     UI, ban chinh xac cua EwAnalyze()): chay tren chuoi EMA Pivot +  |
 //|     RSI cua muc dang chon (BangUI: muc chon o bang; TenMuc: PP) cua |
@@ -210,7 +210,7 @@ input bool        InpMainShow   = true;      // [SUA MAINLN-01] Ve len cua so GI
 input int         InpMainBars   = 300;       // So nen chart gan nhat ve duong len cua so chinh (moi doan 1 object)
 
 input group "=== Duong Tenkan-sen (cua so chinh) ==="
-input bool        InpTsLine     = true;      // [SUA TS-01] Ve duong Tenkan-sen cua khung tinh len cua so GIA (bac thang, moi nen khung tinh 1 doan; cap nhat theo tick)
+input bool        InpTsLine     = true;      // [SUA TS-01] Ve duong Tenkan-sen cua khung tinh len cua so GIA (duong lien noi cac nen khung tinh; cap nhat theo tick; nguon Ts + duong chinh bat thi khong ve them vi duong chinh da la Tenkan-sen)
 input color       InpTsColor    = clrRed;    // Mau duong Tenkan-sen
 input int         InpTsWidth    = 1;         // Do day duong Tenkan-sen
 input int         InpTsBars     = 300;       // So nen KHUNG TINH gan nhat ve duong Tenkan-sen
@@ -1476,10 +1476,9 @@ string LvName(const int lvl)
   }
 
 //+------------------------------------------------------------------+
-//| [SUA TS-01] Duong Tenkan-sen (bac thang): nen khung tinh k = 1     |
-//| OBJ_TREND ngang tu open time nen k toi open time nen k + 1 (nen    |
-//| cuoi: keo toi het nen chart cuoi) tai T[k]; ten object theo open   |
-//| time nen khung tinh.                                               |
+//| [SUA TS-01] Duong Tenkan-sen (lien): doan k noi nen k - 1 -> k       |
+//| OBJ_TREND tu (open time nen k - 1, T[k - 1]) toi (open time nen k,  |
+//| T[k]); ten object theo open time nen k khung tinh.                  |
 //+------------------------------------------------------------------+
 void DeleteTs()
   {
@@ -1487,31 +1486,29 @@ void DeleteTs()
       ObjectsDeleteAll(0, g_tsPrefix, 0, -1);
   }
 
+//--- nguon Ts + duong chinh dang bat: duong RSI-gia CHINH LA Tenkan-sen -> khong ve them duong Tenkan-sen (tranh trung)
+bool TsLineWanted()
+  {
+   return InpTsLine && !(InpSrc == SRC_TENKAN && InpMainShow);
+  }
+
+//--- doan k (k >= 1) noi diem k - 1 -> k: (open time nen khung tinh, Tenkan-sen) -> duong LIEN, khong co khoang ho giua cac nen
 void PutTsSeg(const int k)
   {
    const int Nt = g_nCalc;
-   if(k < 0 || k >= Nt || k >= ArraySize(g_ten) || k >= ArraySize(g_tT))
+   if(k < 1 || k >= Nt || k >= ArraySize(g_ten) || k >= ArraySize(g_tT))
       return;
    const string nm = g_tsPrefix + IntegerToString((long)g_tT[k]);
-   if(!(g_ten[k] > 0.0))
+   if(!(g_ten[k] > 0.0) || !(g_ten[k - 1] > 0.0))
      {
       ObjectDelete(0, nm);
       return;
      }
-   const datetime t1 = g_tT[k];
-   datetime t2;
-   if(k + 1 < Nt)
-      t2 = g_tT[k + 1];
-   else
-     {
-      t2 = TimeCurrent();                                    // nen cuoi: keo toi thoi diem hien tai (it nhat 1 nen chart)
-      const datetime tMin = t1 + (datetime)PeriodSeconds(_Period);
-      if(t2 < tMin)
-         t2 = tMin;
-     }
+   const datetime t1 = g_tT[k - 1];
+   const datetime t2 = g_tT[k];
    if(ObjectFind(0, nm) < 0)
      {
-      if(!ObjectCreate(0, nm, OBJ_TREND, 0, t1, g_ten[k], t2, g_ten[k]))
+      if(!ObjectCreate(0, nm, OBJ_TREND, 0, t1, g_ten[k - 1], t2, g_ten[k]))
          return;
       ObjectSetInteger(0, nm, OBJPROP_RAY_RIGHT, false);
       ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
@@ -1524,7 +1521,7 @@ void PutTsSeg(const int k)
    else
      {
       ObjectSetInteger(0, nm, OBJPROP_TIME,  0, t1);
-      ObjectSetDouble (0, nm, OBJPROP_PRICE, 0, g_ten[k]);
+      ObjectSetDouble (0, nm, OBJPROP_PRICE, 0, g_ten[k - 1]);
       ObjectSetInteger(0, nm, OBJPROP_TIME,  1, t2);
       ObjectSetDouble (0, nm, OBJPROP_PRICE, 1, g_ten[k]);
      }
@@ -1533,17 +1530,17 @@ void PutTsSeg(const int k)
 void TsLineAll()
   {
    DeleteTs();
-   if(!InpTsLine)
+   if(!TsLineWanted())
       return;
    const int Nt = g_nCalc;
-   for(int k = MathMax(0, Nt - MathMax(2, InpTsBars)); k < Nt; k++)
+   for(int k = MathMax(1, Nt - MathMax(2, InpTsBars)); k < Nt; k++)
       PutTsSeg(k);
   }
 
 //--- cap nhat theo tick: T[nen cuoi] tinh lai tu nen dang chay
 void TsLineLive()
   {
-   if(!InpTsLine)
+   if(!TsLineWanted())
       return;
    const int Nt = g_nCalc;
    if(Nt < 2 || ArraySize(g_ten) != Nt)
