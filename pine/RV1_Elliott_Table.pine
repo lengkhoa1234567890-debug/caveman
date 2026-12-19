@@ -1,0 +1,546 @@
+//@version=6
+// ============================================================================
+//  RV1 Elliott Table - BANG THONG KE SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (indicator RIENG, tach tu RV2_Line_UI)
+//  RV1 = VWAP (hlc3 x volume) cua cac nen nguon tu dau nen khung T; "nen RV1" cua khung T: H / L = max / min RV1 trong nen khung, C = RV1 cuoi nen.
+//  PP = (H + L + 2C) / 4 cua nen RV1 (muc PP cua thang 19 muc Woodie). Bang dung chuoi EMA(Pe) cua PP + RSI(Pe, Wilder) cua chinh chuoi do.
+//  14 khung: 1m, 5m, 15m, 30m, 1h, 2h, 3h, 4h, 6h, 8h, 12h, 1d, 1w, 1nm. Nguon du lieu: 1m..2h dung nen 1 phut, 3h..12h nen 5 phut, 1d nen 60 phut, 1w nen 240 phut, 1nm nen ngay.
+//  Khung co it hon 40 nen RV1 da dong (thuong 1w, 1nm, tuy goi TradingView) -> ghi o dong cuoi "chua du du lieu".
+// ============================================================================
+indicator("RV1 Elliott Table", shorttitle = "RV1 EW", overlay = true)
+
+ccPe = input.int(9, "Chu ky Pe (EMA PP = RSI)", minval = 2, group = "=== Bang song Elliott 5 + ABC (PP RV1 + RSI) theo tung khung ===")
+
+// ============================================================================
+//  [SUA ELLIOTT-PINE-01] BANG THONG KE SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (port tu bang "SONG ELLIOTT 5+ABC (PP RV1)" cua AutoPositionTool_UI.mq5)
+//  NGUON : muc PP (lvl 0 Woodie) cua thang 19 muc RV1 ("nen RV1" cua khung T, giong ban RV2_Line_UI): chuoi = EMA(Pe) cua PP tren cac nen RV1 DA DONG (toi da EW_PTS = 100) + nen dang chay; RSI = RSI(Pe, Wilder) cua CHINH chuoi do.
+//          Pe = o "Chu ky Pe" (ccPe) = chu ky EMA = chu ky RSI, nen RSI cua bang KHOP voi <RSI> tren thang RV1 khi cung Pe (lech vai don vi vi bang dung chuoi dai hon).
+//  Indicator RIENG: 14 request.security (ewSrc()) lay chuoi PP cac nen RV1 cua 14 khung; detector chay 1 lan o nen cuoi.
+//  DO SONG: ZigZag nhieu nguong (3% / 4.5% / 6% / 9% / 13% / 20% bien do cua so) -> thu tung diem bat dau (toi da 9 diem cuoi): tu DAY = Elliott TANG, tu DINH = Elliott GIAM (lat dau gia, RSI -> 100 - RSI) ->
+//          luat gia (ewLegOk) + ti le dien hinh (ewTypical) + luat RSI (ewRsiChecks, phai khop TOAN BO luat kiem duoc) + cau truc chiem >= 45% bien do cua so + cuc tri cuoi cach nay <= 12 nen. Buoc 0->1 / 1->2 khong duoc bao (EW_MINLEG = 3).
+//  GOI Y Pe: thu lan luot 8 Pe (9, 14, 21, 26, 28, 30, 36, 40), dem so khung co song ro rang -> goi y Pe tot nhat de ban doi o "Chu ky Pe" (bang KHONG tu doi Pe).
+// ============================================================================
+var string gEw = "=== Bang song Elliott 5 + ABC (PP RV1 + RSI) theo tung khung ==="
+ewOn      = input.bool(true, "Hien bang song Elliott 5 + ABC theo tung khung (chi khung co song ro rang)", group = gEw)
+ewPos     = input.string(position.bottom_left, "Vi tri bang Elliott (chon vi tri KHONG trung bang khac: moi vi tri chi 1 bang)", options = [position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group = gEw)
+ewSize    = input.string(size.small, "Co chu bang Elliott", options = [size.tiny, size.small, size.normal, size.large], group = gEw)
+ewScanOn  = input.bool(true, "Quet 8 Pe (9, 14, 21, 26, 28, 30, 36, 40) de goi y Pe co nhieu khung co song nhat", group = gEw)
+ewAlertOn = input.bool(false, "Alert khi Pe tot nhat doi sang Pe khac Pe dang dung (can tao alert cho indicator, chon 'Any alert() function call')", group = gEw)
+
+const int EW_PTS    = 100   // so nen RV1 DA DONG toi da / khung
+const int EW_MINPTS = 40    // it hon 40 nen RV1 da dong -> bo qua khung (khong hien)
+const int EW_MAXN   = 128
+const int EW_MAXLEG = 8
+const int EW_MAXPIV = 140
+const int EW_MINLEG = 3     // so song toi thieu de bao (2->3 tro di)
+array<int> ewPes = array.from(9, 14, 21, 26, 28, 30, 36, 40)
+
+type EwRes
+    bool ok
+    int dir                 // +1 = Elliott TANG (5 song len + ABC xuong), -1 = GIAM
+    int wave                // so song DA CO diem: 1..5 = song 1..5, 6 = A, 7 = B, 8 = C (song cuoi = song DANG CHAY / vua xong)
+    int chk                 // so luat RSI da kiem
+    int pass                // so luat RSI khop
+    int score               // wave * 10000 + ti le luat RSI khop
+    float rsiNow            // RSI hien tai cua chuoi PP-RV1
+    array<float> px         // gia THAT (PP-RV1) cua diem 0..wave
+    array<float> rs         // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
+
+// ZigZag tren p[0..n-1] (0 = CU NHAT): tra [vi tri, gia, loai (+1 dinh / -1 day)]; diem cuoi = cuc tri DANG CHAY; mang rong = khong du bien do.
+ewZigZag(array<float> p, int n, float thr) =>
+    array<int>   zi = array.new_int()
+    array<float> zv = array.new_float()
+    array<int>   zt = array.new_int()
+    if n >= 3 and thr > 0.0
+        int dr  = 0
+        int hiI = 0
+        int loI = 0
+        int ext = 0
+        for k = 1 to n - 1
+            float pk = array.get(p, k)
+            if dr == 0
+                if pk > array.get(p, hiI)
+                    hiI := k
+                if pk < array.get(p, loI)
+                    loI := k
+                if array.get(p, hiI) - array.get(p, loI) >= thr
+                    if loI < hiI
+                        array.push(zi, loI)
+                        array.push(zv, array.get(p, loI))
+                        array.push(zt, -1)
+                        dr  := 1
+                        ext := hiI
+                    else
+                        array.push(zi, hiI)
+                        array.push(zv, array.get(p, hiI))
+                        array.push(zt, 1)
+                        dr  := -1
+                        ext := loI
+            else if dr > 0
+                if pk >= array.get(p, ext)
+                    ext := k
+                else if array.get(p, ext) - pk >= thr
+                    array.push(zi, ext)
+                    array.push(zv, array.get(p, ext))
+                    array.push(zt, 1)
+                    dr  := -1
+                    ext := k
+            else
+                if pk <= array.get(p, ext)
+                    ext := k
+                else if pk - array.get(p, ext) >= thr
+                    array.push(zi, ext)
+                    array.push(zv, array.get(p, ext))
+                    array.push(zt, -1)
+                    dr  := 1
+                    ext := k
+            if array.size(zi) >= EW_MAXPIV - 2
+                break
+        if dr == 0
+            array.clear(zi)
+            array.clear(zv)
+            array.clear(zt)
+        else
+            array.push(zi, ext)
+            array.push(zv, array.get(p, ext))
+            array.push(zt, dr > 0 ? 1 : -1)
+    [zi, zv, zt]
+
+// Luat cua song k (1..8) tren q[0..k] (da lat dau cho GIAM -> luon xet nhu TANG). last = song k la song CUOI = song DANG CHAY: khong bat buoc da DAT MUC TIEU (song 3 vuot dinh song 1, song 5 vuot dinh song 3, C thung A), chi bat buoc khong pha GIOI HAN.
+ewLegOk(array<float> q, int k, bool last) =>
+    float q0 = array.get(q, 0)
+    float q1 = array.get(q, 1)
+    float q2 = array.get(q, 2)
+    float q3 = array.get(q, 3)
+    float q4 = array.get(q, 4)
+    float q5 = array.get(q, 5)
+    float q6 = array.get(q, 6)
+    float q7 = array.get(q, 7)
+    float q8 = array.get(q, 8)
+    bool ok = true
+    if k == 1
+        ok := q1 > q0
+    else if k == 2
+        ok := q2 > q0 and q2 < q1
+    else if k == 3
+        ok := q3 > q2 and (last or q3 > q1)
+    else if k == 4
+        ok := q4 > q1 and q4 < q3
+    else if k == 5
+        if not (q5 > q4)
+            ok := false
+        else if last
+            ok := true
+        else if not (q5 > q3)
+            ok := false
+        else
+            ok := not ((q3 - q2) < (q1 - q0) and (q3 - q2) < (q5 - q4))   // song 3 la song NGAN NHAT trong 1 / 3 / 5 -> sai
+    else if k == 6
+        ok := q6 < q5
+    else if k == 7
+        ok := q7 < q5 and q7 > q6
+    else
+        ok := last or q8 < q6
+    ok
+
+// So song HOP LE (0..legs); dung o song dau tien vi pham.
+ewValidCount(array<float> q, int legs) =>
+    int cnt = legs
+    for k = 1 to legs
+        if not ewLegOk(q, k, k == legs)
+            cnt := k - 1
+            break
+    cnt
+
+// Song cuoi (dang chay) da DAT MUC TIEU chua (song 3 > dinh song 1, song 5 > dinh song 3, C < A)? Song khac -> true.
+ewTargetMet(array<float> q, int legs) =>
+    bool met = true
+    if legs == 3
+        met := array.get(q, 3) > array.get(q, 1)
+    else if legs == 5
+        met := array.get(q, 5) > array.get(q, 3)
+    else if legs == 8
+        met := array.get(q, 8) < array.get(q, 6)
+    met
+
+// Ti le "DIEN HINH" (huong dan Elliott, khong phai luat cung): song 1 >= 8% bien do cua so; song 2 hoi 12-98% song 1; song 3 >= 0.9 song 1; song 4 hoi 6-70% song 3; song 5 >= 30% song 1; B hoi 10-100% song A.
+// Song cuoi dang chay chua dat muc tieu -> khong xet ti le cua no. rng = bien do cua so.
+ewTypical(array<float> q, int legs, float rng) =>
+    float q0 = array.get(q, 0)
+    float q1 = array.get(q, 1)
+    float q2 = array.get(q, 2)
+    float q3 = array.get(q, 3)
+    float q4 = array.get(q, 4)
+    float q5 = array.get(q, 5)
+    float q6 = array.get(q, 6)
+    float q7 = array.get(q, 7)
+    float l1 = q1 - q0
+    bool ok = l1 >= 0.08 * rng
+    if ok and legs >= 2
+        float ret2 = (q1 - q2) / l1
+        ok := ret2 >= 0.12 and ret2 <= 0.98
+    if ok and ((legs == 3 and ewTargetMet(q, legs)) or legs >= 4)
+        ok := q3 - q2 >= 0.9 * l1
+    if ok and legs >= 4
+        float ret4 = (q3 - q4) / (q3 - q2)
+        ok := ret4 >= 0.06 and ret4 <= 0.70
+    if ok and legs >= 5 and (legs > 5 or ewTargetMet(q, legs))
+        ok := q5 - q4 >= 0.30 * l1
+    if ok and legs >= 7
+        float retB = (q7 - q6) / (q5 - q6)
+        ok := retB >= 0.10 and retB <= 1.0
+    ok
+
+// Dem luat RSI (rq[] da lat dau cho GIAM; rv[i] = RSI tai diem i du tin cay). Tra [so luat da kiem, so luat khop].
+ewRsiChecks(array<float> rq, array<bool> rv, int legs) =>
+    int chk  = 0
+    int pass = 0
+    for i = 1 to legs
+        if array.get(rv, i)
+            bool  useIt = true
+            bool  ok    = true
+            float ri    = array.get(rq, i)
+            if i == 1
+                ok := ri >= 55.0
+            else if i == 2
+                ok := ri <= 55.0 and (not array.get(rv, 1) or ri < array.get(rq, 1))
+            else if i == 3
+                ok := ri >= 65.0 and (not array.get(rv, 1) or ri > array.get(rq, 1))
+            else if i == 4
+                ok := ri >= 45.0 and (not array.get(rv, 3) or ri < array.get(rq, 3))
+            else if i == 5
+                if array.get(rv, 3)
+                    ok := ri < array.get(rq, 3)
+                else
+                    useIt := false
+            else if i == 6
+                ok := ri <= 50.0
+            else if i == 7
+                if array.get(rv, 5)
+                    ok := ri < array.get(rq, 5)
+                else
+                    useIt := false
+            else
+                ok := ri <= 40.0
+            if useIt
+                chk += 1
+                if ok
+                    pass += 1
+    [chk, pass]
+
+// Thu 1 nguong dao chieu thr: ghi vao best neu tot hon.
+ewTryT(array<float> p, array<float> r, int n, int pe, float thr, float rng, float mn, float mx, EwRes best) =>
+    [zi, zv, zt] = ewZigZag(p, n, thr)
+    int m = array.size(zi)
+    if m >= 2
+        int s0 = math.max(0, m - 1 - EW_MAXLEG)
+        for sx = s0 to m - 2
+            int legs = m - 1 - sx
+            int dr   = array.get(zt, sx) < 0 ? 1 : -1
+            if n - 1 - array.get(zi, m - 1) > 12
+                continue                                 // cuc tri cuoi qua cu -> chua ro
+            array<float> q  = array.new_float(9, 0.0)
+            array<float> rq = array.new_float(9, 0.0)
+            array<bool>  rv = array.new_bool(9, false)
+            float qHi = na
+            float qLo = na
+            for i = 0 to legs
+                float qi = dr * array.get(zv, sx + i)
+                int   ix = array.get(zi, sx + i)
+                array.set(q, i, qi)
+                array.set(rv, i, ix >= pe + 1)
+                array.set(rq, i, dr > 0 ? array.get(r, ix) : 100.0 - array.get(r, ix))
+                qHi := na(qHi) ? qi : math.max(qHi, qi)
+                qLo := na(qLo) ? qi : math.min(qLo, qi)
+            if qHi - qLo < 0.45 * rng
+                continue                                 // cau truc phai chiem >= 45% bien do cua so
+            if ewValidCount(q, legs) != legs
+                continue
+            if legs <= 3
+                float e0 = dr > 0 ? mn : mx              // song 0..3: diem 0 phai nam sat cuc tri CUA CA cua so (<= 10% bien do) = xu huong MOI bat dau
+                if math.abs(array.get(zv, sx) - e0) > 0.10 * rng
+                    continue
+                if qHi - qLo < 0.60 * rng
+                    continue
+            if legs < EW_MINLEG
+                continue                                 // 0->1 / 1->2: 1-2 song khong the phan biet voi nhieu -> khong bao
+            if legs == 3 and (array.get(q, 3) - array.get(q, 2) < 1.3 * (array.get(q, 1) - array.get(q, 0)) or not array.get(rv, 3) or array.get(rq, 3) < 70.0)
+                continue                                 // 2->3: song 3 phai >= 1.3 song 1 va RSI >= 70
+            if legs >= 2 and not ewTypical(q, legs, rng)
+                continue
+            [chk, pass] = ewRsiChecks(rq, rv, ewTargetMet(q, legs) ? legs : legs - 1)   // song cuoi chua dat muc tieu -> chua kiem RSI cua no
+            if chk < 1 or pass != chk
+                continue                                 // RSI phai khop TOAN BO luat da kiem
+            int score = legs * 10000 + int(math.floor(pass * 1000.0 / chk))
+            if best.ok and best.score >= score
+                continue
+            best.ok     := true
+            best.dir    := dr
+            best.wave   := legs
+            best.chk    := chk
+            best.pass   := pass
+            best.score  := score
+            best.rsiNow := array.get(r, n - 1)
+            for i = 0 to legs
+                array.set(best.px, i, array.get(zv, sx + i))
+                array.set(best.rs, i, array.get(rv, i) ? array.get(r, array.get(zi, sx + i)) : -1.0)
+    best
+
+// p[0..n-1] = chuoi PP-RV1 (0 = CU NHAT), r[] = RSI cung chieu. Tra EwRes (ok = true khi co mau song ro rang).
+ewAnalyze(array<float> p, array<float> r, int n, int pe) =>
+    EwRes res = EwRes.new(false, 0, 0, 0, 0, 0, na, array.new_float(9, na), array.new_float(9, na))
+    if n >= pe + 12 and n <= EW_MAXN
+        float mx  = array.max(p)
+        float mn  = array.min(p)
+        float rng = mx - mn
+        if rng > 0.0
+            array<float> fr = array.from(0.03, 0.045, 0.06, 0.09, 0.13, 0.20)
+            for f = 0 to 5
+                ewTryT(p, r, n, pe, rng * array.get(fr, f), rng, mn, mx, res)
+    res
+
+// RSI Wilder (chu ky pr) cua sr[0..n-1] (0 = CU NHAT); diem truoc diem dau tien du chenh lech nhan gia tri seed (giong AptCalcRSI() cua ban MQL5).
+ewRsi(array<float> sr, int n, int pr) =>
+    array<float> r = array.new_float(n, 50.0)
+    if n >= pr + 1
+        float gS = 0.0
+        float lS = 0.0
+        for t = 1 to pr
+            float d = array.get(sr, t) - array.get(sr, t - 1)
+            if d > 0
+                gS += d
+            else
+                lS += -d
+        float aG  = gS / pr
+        float aL  = lS / pr
+        float val = aL == 0.0 ? 100.0 : 100.0 - 100.0 / (1.0 + aG / aL)
+        for t = 0 to pr
+            array.set(r, t, val)
+        if n - 1 >= pr + 1
+            for t = pr + 1 to n - 1
+                float d = array.get(sr, t) - array.get(sr, t - 1)
+                float g = d > 0 ? d : 0.0
+                float l = d < 0 ? -d : 0.0
+                aG := (aG * (pr - 1) + g) / pr
+                aL := (aL * (pr - 1) + l) / pr
+                array.set(r, t, aL == 0.0 ? 100.0 : 100.0 - 100.0 / (1.0 + aG / aL))
+    r
+
+// Chay detector cho 1 Pe: pa = PP cac nen RV1 DA DONG (CU NHAT truoc) + PP nen RV1 DANG CHAY o cuoi. Chuoi = EMA(pe) cua PP (seed = gia tri dau); diem cuoi = nen dang chay.
+// (Goi 1 LAN o cuoi script, o vong lap qua 14 khung x 9 Pe, de khong bi nhan ban 14 lan trong 14 request.security -> tranh vuot gioi han token cua TradingView.)
+ewRunPe(array<float> pa, int pe) =>
+    int   n  = array.size(pa)
+    int   m  = n - 1
+    float aE = 2.0 / (pe + 1.0)
+    array<float> ser = array.new_float(n, 0.0)
+    float e = 0.0
+    for t = 0 to m
+        float v = array.get(pa, t)
+        e := t == 0 ? v : aE * v + (1.0 - aE) * e
+        array.set(ser, t, e)
+    ewAnalyze(ser, ewRsi(ser, n, pe), n, pe)
+
+
+// Chuoi PP cua cac nen RV1 DA DONG cua khung tfs (goi TRONG request.security tren nguon nho hon). Nen cuoi cua du lieu: tra ve ban sao + PP nen RV1 DANG CHAY o cuoi; nen khac: na.
+ewSrc(string tfs) =>
+    bool  chg = timeframe.change(tfs)
+    float v   = nz(ta.vwap(hlc3, chg), hlc3)         // RV1 cua nen khung dang chay (VWAP luy ke tu dau nen khung)
+    var float hhB = na                               // max / min RV1 trong nen khung dang chay (hhP / llP = cua nen khung vua dong, doc TRUOC khi reset)
+    var float llB = na
+    float hhP = hhB
+    float llP = llB
+    if chg or na(hhB)
+        hhB := v
+        llB := v
+    else
+        hhB := math.max(hhB, v)
+        llB := math.min(llB, v)
+    var array<float> pp = array.new_float()
+    var array<int>   lt = array.new_int(1, 0)        // thoi diem nen da nap -> khong nap trung khi nen cuoi cap nhat nhieu tick
+    if chg and not na(v[1]) and not na(hhP) and not na(llP) and array.get(lt, 0) != time
+        array.set(lt, 0, time)
+        array.push(pp, (hhP + llP + 2.0 * v[1]) / 4.0)
+        if array.size(pp) > EW_PTS
+            array.shift(pp)
+    array<float> out = na
+    if bar_index == last_bar_index
+        out := array.copy(pp)
+        array.push(out, (hhB + llB + 2.0 * v) / 4.0)
+    out
+
+array<float> ewA_1m  = request.security(syminfo.tickerid, "1", ewSrc("1"))
+array<float> ewA_5m  = request.security(syminfo.tickerid, "1", ewSrc("5"))
+array<float> ewA_15m = request.security(syminfo.tickerid, "1", ewSrc("15"))
+array<float> ewA_30m = request.security(syminfo.tickerid, "1", ewSrc("30"))
+array<float> ewA_1h  = request.security(syminfo.tickerid, "1", ewSrc("60"))
+array<float> ewA_2h  = request.security(syminfo.tickerid, "1", ewSrc("120"))
+array<float> ewA_3h  = request.security(syminfo.tickerid, "5", ewSrc("180"))
+array<float> ewA_4h  = request.security(syminfo.tickerid, "5", ewSrc("240"))
+array<float> ewA_6h  = request.security(syminfo.tickerid, "5", ewSrc("360"))
+array<float> ewA_8h  = request.security(syminfo.tickerid, "5", ewSrc("480"))
+array<float> ewA_12h = request.security(syminfo.tickerid, "5", ewSrc("720"))
+array<float> ewA_1d  = request.security(syminfo.tickerid, "60", ewSrc("D"))
+array<float> ewA_1w  = request.security(syminfo.tickerid, "240", ewSrc("W"))
+array<float> ewA_1nm = request.security(syminfo.tickerid, "D", ewSrc("M"))
+
+// ============================================================================
+//  [SUA ELLIOTT-PINE-02] BANG SONG ELLIOTT 5 + ABC: lay chuoi PP cua 14 khung (ewSrc()), chay detector cho tung khung, ve 1 hang / khung co song ro rang (theo Pe DANG DUNG = ccPe) + dong GOI Y Pe.
+//  Cot: Khung | Huong + buoc | Y nghia | Gia (moc de giu dung mau hinh) | Moc RSI thuong gap | RSI hien tai (RSI tai cac moc gan nhat). Xanh = TANG, do = GIAM, vang = RSI chua khop het luat.
+// ============================================================================
+ewArrOf(int i) =>
+    switch i
+        0  => ewA_1m
+        1  => ewA_5m
+        2  => ewA_15m
+        3  => ewA_30m
+        4  => ewA_1h
+        5  => ewA_2h
+        6  => ewA_3h
+        7  => ewA_4h
+        8  => ewA_6h
+        9  => ewA_8h
+        10 => ewA_12h
+        11 => ewA_1d
+        12 => ewA_1w
+        => ewA_1nm
+
+ewStepName(int wave) =>
+    array.get(array.from("0->1", "1->2", "2->3", "3->4", "4->5", "5->A", "A->B", "B->C"), wave - 1)
+
+ewMeaning(int dr, int wave) =>
+    array.get(dr > 0 ? array.from("bat dau, luc con yeu", "dieu chinh thuong", "song 3 manh nhat", "dieu chinh nong", "song day cuoi", "dieu chinh A", "hoi B", "song C xuong") : array.from("bat dau, luc con yeu", "hoi binh thuong", "song 3 manh nhat", "hoi nong", "song giam cuoi", "hoi A", "B giam lai", "song C len"), wave - 1)
+
+// Moc GIA: dieu kien de GIU DUNG mau hinh o buoc hien tai (px[] = gia cac diem 0..wave; vuot = phai vuot, ko = khong duoc).
+ewPriceRule(int dr, int wave, array<float> px) =>
+    array.get(dr > 0 ? array.from("ko thung day s0 ", "ko thung day s0 ", "vuot dinh s1 ", "ko thung dinh s1 ", "vuot dinh s3 ", "thung day s4 ", "ko vuot dinh s5 ", "thung day A ") : array.from("ko vuot dinh s0 ", "ko vuot dinh s0 ", "thung day s1 ", "ko vuot day s1 ", "thung day s3 ", "vuot dinh s4 ", "ko thung day s5 ", "vuot dinh A "), wave - 1) + str.tostring(array.get(px, array.get(array.from(0, 0, 1, 1, 3, 4, 5, 6), wave - 1)), format.mintick)
+
+// Moc RSI "thuong" cua buoc hien tai.
+ewRsiRule(int dr, int wave) =>
+    array.get(dr > 0 ? array.from(">60 tang manh", "ve 40-50 (co khi <40)", ">70, giu cao lau", "giu tren 50", "dinh < s3 (phan ky am)", "xuong duoi 50", "hoi yeu, ko qua s5", "<40, co the phan ky duong") : array.from("<40 giam manh", "hoi 50-60 (co khi >60)", "<30, giu thap lau", "ko qua 50-55", "day > s3 (phan ky duong)", "len tren 50", "yeu, ko duoi day s5", ">60, co the phan ky am"), wave - 1)
+
+ewPtName(int i) =>
+    i == 6 ? "A" : (i == 7 ? "B" : (i == 8 ? "C" : "s" + str.tostring(i)))
+
+var table ewTbl = na
+varip int ewBestPrev = -2
+
+if ewOn and barstate.islast
+    array<string> eNm = array.from("1m", "5m", "15m", "30m", "1h", "2h", "3h", "4h", "6h", "8h", "12h", "1d", "1w", "1nm")
+    color cUp  = color.rgb(80, 220, 120)
+    color cDn  = color.rgb(255, 110, 110)
+    color cMid = color.rgb(240, 200, 90)
+    color cHd  = color.rgb(150, 150, 150)
+
+    // (1) detector cho tung khung: 8 Pe (dem so khung co song) + Pe DANG DUNG ccPe (chi tiet de ve hang)
+    array<int> cntK = array.new_int(8, 0)
+    array<int> scrK = array.new_int(8, 0)
+    int curCnt = 0
+    int curScr = 0
+    array<int>   showI = array.new_int()        // khung co song theo Pe dang dung
+    array<EwRes> showR = array.new<EwRes>()
+    array<int>   lowI  = array.new_int()        // khung thieu du lieu (< EW_MINPTS nen RV1 da dong)
+    for i = 0 to 13
+        array<float> a0 = ewArrOf(i)
+        bool has = not na(a0) and array.size(a0) > EW_MINPTS
+        if has
+            for k = 0 to 8
+                if k == 8 or ewScanOn
+                    EwRes rr = ewRunPe(a0, k < 8 ? array.get(ewPes, k) : ccPe)
+                    if rr.ok
+                        if k < 8
+                            array.set(cntK, k, array.get(cntK, k) + 1)
+                            array.set(scrK, k, array.get(scrK, k) + rr.wave)
+                        else
+                            curCnt += 1
+                            curScr += rr.wave
+                            array.push(showI, i)
+                            array.push(showR, rr)
+        else
+            array.push(lowI, i)
+
+    int bestK = 0
+    for k = 1 to 7
+        if array.get(cntK, k) * 100 + array.get(scrK, k) > array.get(cntK, bestK) * 100 + array.get(scrK, bestK)
+            bestK := k
+    bool stay    = curCnt * 100 + curScr >= array.get(cntK, bestK) * 100 + array.get(scrK, bestK)   // hoa -> giu Pe hien tai
+    int  bestPe  = stay ? ccPe : array.get(ewPes, bestK)
+    int  bestCnt = stay ? curCnt : array.get(cntK, bestK)
+
+    string hintTx = ""
+    color  hintCl = cHd
+    if not ewScanOn
+        hintTx := "Quet 8 Pe dang tat (bat o muc 'Quet 8 Pe' de co GOI Y Pe)"
+    else if bestCnt == 0
+        hintTx := "Khong Pe nao co khung co song ro rang"
+    else if stay
+        hintTx := "Pe " + str.tostring(ccPe) + " (dang dung) la tot nhat: " + str.tostring(bestCnt) + " khung co song"
+        hintCl := cUp
+    else
+        hintTx := "GOI Y: doi o Chu ky Pe sang " + str.tostring(bestPe) + " -> " + str.tostring(bestCnt) + " khung co song (Pe " + str.tostring(ccPe) + ": " + str.tostring(curCnt) + ")"
+        hintCl := cMid
+    string cntTx = "(Quet Pe dang tat)"
+    if ewScanOn
+        cntTx := "Khung co song | Pe"
+        for k = 0 to 7
+            string itTx = str.tostring(array.get(ewPes, k)) + ":" + str.tostring(array.get(cntK, k))
+            cntTx += " " + (array.get(ewPes, k) == ccPe ? "[" + itTx + "]" : itTx)
+
+    // thong bao khi Pe tot nhat DOI sang Pe khac Pe dang dung
+    if ewAlertOn and ewScanOn and bestPe != ewBestPrev
+        if bestPe != ccPe and bestCnt > curCnt
+            alert("[EW] Goi y: doi Chu ky Pe sang " + str.tostring(bestPe) + " -> " + str.tostring(bestCnt) + " khung co song ro rang (Pe " + str.tostring(ccPe) + ": " + str.tostring(curCnt) + " khung)", alert.freq_once_per_bar)
+        ewBestPrev := bestPe
+
+    // (2) ve bang
+    int nShow = array.size(showI)
+    int nLow  = array.size(lowI)
+    int nRows = 3 + math.max(1, nShow) + (nLow > 0 ? 1 : 0)
+    if not na(ewTbl)
+        table.delete(ewTbl)
+    ewTbl := table.new(ewPos, 6, nRows, bgcolor = color.new(color.black, 25), border_width = 1, border_color = color.new(color.gray, 60))
+    table.cell(ewTbl, 0, 0, "SONG ELLIOTT 5+ABC (PP RV1)", text_color = color.white, text_size = ewSize, text_halign = text.align_left)
+    table.merge_cells(ewTbl, 0, 0, 2, 0)
+    table.cell(ewTbl, 3, 0, "EMA " + str.tostring(ccPe) + " | RSI " + str.tostring(ccPe) + " (o Chu ky Pe) | s0 = xuat phat, sN = cuoi song N", text_color = color.aqua, text_size = ewSize, text_halign = text.align_left)
+    table.merge_cells(ewTbl, 3, 0, 5, 0)
+    table.cell(ewTbl, 0, 1, hintTx, text_color = hintCl, text_size = ewSize, text_halign = text.align_left)
+    table.merge_cells(ewTbl, 0, 1, 2, 1)
+    table.cell(ewTbl, 3, 1, cntTx, text_color = color.aqua, text_size = ewSize, text_halign = text.align_left)
+    table.merge_cells(ewTbl, 3, 1, 5, 1)
+    array<string> ewHd = array.from("Khung", "Huong / buoc", "Y nghia", "Gia (vuot = phai vuot, ko = khong duoc)", "Moc RSI thuong gap", "RSI hien tai (RSI tai cac moc gan nhat)")
+    for c = 0 to 5
+        table.cell(ewTbl, c, 2, array.get(ewHd, c), text_color = cHd, text_size = ewSize, text_halign = text.align_left)
+    if nShow == 0
+        table.cell(ewTbl, 0, 3, "Chua khung nao co song ro rang (Pe dang dung " + str.tostring(ccPe) + ")", text_color = cHd, text_size = ewSize, text_halign = text.align_left)
+        table.merge_cells(ewTbl, 0, 3, 5, 3)
+    else
+        for j = 0 to nShow - 1
+            int ti = array.get(showI, j)
+            EwRes rw = array.get(showR, j)
+            int  dr = rw.dir
+            int  wv = rw.wave
+            bool up = dr > 0
+            string rsTx = "nay " + str.tostring(math.round(rw.rsiNow)) + " ("
+            int  q0 = math.max(1, wv - 2)
+            bool firstQ = true
+            for q = q0 to wv
+                float rq = array.get(rw.rs, q)
+                if rq >= 0.0
+                    rsTx += (firstQ ? "" : " ") + ewPtName(q) + " " + str.tostring(math.round(rq))
+                    firstQ := false
+            rsTx += ")"
+            color cRow = rw.pass == rw.chk ? (up ? cUp : cDn) : cMid   // vang = RSI chua khop het luat
+            int r0 = 3 + j
+            table.cell(ewTbl, 0, r0, array.get(eNm, ti), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 1, r0, (up ? "TANG " : "GIAM ") + ewStepName(wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 2, r0, ewMeaning(dr, wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 3, r0, "Gia " + ewPriceRule(dr, wv, rw.px), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 4, r0, "RSI: " + ewRsiRule(dr, wv), text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+            table.cell(ewTbl, 5, r0, rsTx, text_color = cRow, text_size = ewSize, text_halign = text.align_left)
+    if nLow > 0
+        string lowTx = "Chua du du lieu (< " + str.tostring(EW_MINPTS) + " nen RV1 da dong): "
+        for j = 0 to nLow - 1
+            lowTx += (j > 0 ? ", " : "") + array.get(eNm, array.get(lowI, j))
+        table.cell(ewTbl, 0, nRows - 1, lowTx, text_color = cHd, text_size = ewSize, text_halign = text.align_left)
+        table.merge_cells(ewTbl, 0, nRows - 1, 5, nRows - 1)
+else if barstate.islast and not na(ewTbl)
+    table.delete(ewTbl)
+    ewTbl := na
