@@ -5709,15 +5709,14 @@ datetime AptBarLeftEdgeTime()
    return tMid - openLen;
   }
 
-// Quet mau hinh dang tao CHI cua khung g_patTf (AptPatScanTF -> g_aptPat[idx]) + ve duong pattern cua khung do (DrawAptSelectedPattern()).
+// Quet mau hinh dang tao (AptPatScanTF -> g_aptPat[idx]) cho 6 khung 1m..2h + khung g_patTf + khung chan lo; chi ve duong pattern cua khung g_patTf (DrawAptSelectedPattern()).
 void DrawAptPatternScan()
   {
    SSpmScopeTimer __spmTimer("DrawAptPatternScan");
-   // [SUA PATSCAN-01] CHI quet 1 khung = g_patTf (InpPatDrawTF, mac dinh M5); khong con quet 14 khung (g_aptPat[] chi duoc doc boi DrawAptSelectedPattern()).
    ENUM_TIMEFRAMES _psTf=g_patTf;
    if(_psTf==PERIOD_CURRENT)
       _psTf=_Period;
-   // [SUA PATPV-01] quet them 6 khung 1m..2h (chi lay <bias> + <buoc song> cho nhan Pivot, KHONG ve duong): khung quet duoc ve duong (g_patTf) van quet nhu cu.
+   // [SUA PATPV-01] quet 6 khung 1m..2h (chi lay <bias> T / G cho nhan Pivot, KHONG ve duong) + khung ve duong g_patTf (InpPatDrawTF, mac dinh M5).
    for(int i=0;i<14;i++)
       if(i<6 || g_tfList[i]==_psTf || (InpSlUsePatOrigin && g_tfList[i]==g_slPatTf))   // [SUA SLPAT-01] them khung chan lo (chi quet, khong ve)
          AptPatScanTF(g_tfList[i],i,g_aptPat[i]);
