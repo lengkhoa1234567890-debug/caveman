@@ -147,7 +147,7 @@
 //     [SUA ORV2-03] Chu doc tren than nen 1m = "[ <IMB><LVN>]<BO> [ <ice2>%]<ORV2> [ <RSI>/<dRSI><TenMuc>] [ <N><↑/↓>]" [SUA M1DOT-IML-01] (vd "+8%35L+1.2 83%+0.5 48/+10R3 2↑"; <IMB><LVN> tinh cho MOI nen 1m ke ca lich su [SUA M1DOT-IML-02]; khong co [<UpA> / <DnA>]): <ORV2> = (O+C)/2 cua nen do - RV2 cua nen do, theo $ GIA, co dau +/-, dinh lien sau <ice2>% (M1DotTxt()).
 //     [SUA ORV2-02] [SUA UPA-09] Nhan (O+C)/2 = "<TF>[ <IMB><LVN>]<BO> [ <ice2>%]<ORV2> [ <RSI>/<dRSI><TenMuc>] [ <N><↑/↓>]" [SUA OPNBO-01] [SUA PVLBL-MOVE-02] [SUA UPA-11] (vd "5m +8%35L+1.2 83%+0.5 48/+10R3 2↑"): <ORV2> = (O+C)/2 - RV2 hien tai cua khung, theo $ GIA, co dau +/-, dinh lien sau <ice2>% (AptOpenMkTfTxt()).
 //     [SUA OPNFMT-01] FORMAT MOI (thay cho 2 dong tren): Nhan (O+C)/2 = "<TF>[ <IMB><LVN>] <ice2>%/<ice>% <ORV2>[ <RSI>/<dRSI><TenMuc>][ <N><↑/↓>] <BO>" (AptOpenMkTfTxt()); Chu doc tren than nen 1m = "[<IMB><LVN>] <ice2>%/<ice>% <ORV2>[ <RSI>/<dRSI><TenMuc>][ <N><↑/↓>] <BO>" (M1DotTxt(); CHI hien o InpM1DotTxtBars nen gan nen hien tai nhat, 0 = tat ca); <ice> = RV1 tren thang S9..R9 "nen Ts" (thieu -> "-"); <BO> o CUOI.
-//     [SUA OPNTBL-01] BANG THONG KE KHUNG (OBJ_EDIT chi doc, 2 o / hang: "OPNTBL_<k>" = o trai, "OPNTBL_R<k>" = o phai; ve boi AptOpenMkTblDraw() ngay sau DrawRv2RsiLabels(); dat NGAY TREN bang nut chon khung M1 M5 M15 M30 / H1 H2 H4 H6 / H8 H12 D1 W1, cung mep trai): moi hang = 1 khung CO <IMB> hoac <LVN> (g_opnImlStr[] khac rong) HOAC <ice2> / <ice> hien thi > 100% hoac < -100% (tuc so goc > 100 hoac < 0; <ice> = RV1 tren thang "nen Ts", cung cach <ice> nhan RV1). Khung LON o TREN, khung NHO o DUOI. FORMAT hang [SUA OPNTBL-07] = O TRAI "<TF>[ <S$>$<Smax> <Z$>$<Zmax>] <ice2>%/<ice>%" | O PHAI "{<ORV2>[ <ldPv>]} {[<IMB><LVN> ]<BO>} [<RSI>/<dRSI> ]<TenMuc>[*] [<N><↑/↓>]" (AptOpenMkTblRowSplit(); moi o <= 62 ky tu vi OBJ_EDIT chi hien 63 ky tu; be rong MOI cot theo o dai nhat cua cot; <S$>$<Smax> <Z$>$<Zmax> lay tu nhan RV1; thieu <ice2> / <ice> -> "-"; phan rong bi bo). Khong khung nao thoa -> bang an. Bat/tat: InpOpnTblShow. [SUA OPNTBL-06] MAU chu hang: <ice2> > 100 va <ice> > 100 -> vang; <ice2> > 100 -> lime; <ice2> < -100 va <ice> < -100 -> trang; <ice2> < -100 -> do; con lai -> aqua. [SUA OPNTBL-02] Nhan (O+C)/2 tren chart CHI hien cac khung (>= 5m) co trong bang nay (AptOpenMkTblPass()); tat bang -> nhan hien du nhu cu.
+//     [SUA OPNTBL-01] BANG THONG KE KHUNG (OBJ_EDIT chi doc, 2 o / hang: "OPNTBL_<k>" = o trai, "OPNTBL_R<k>" = o phai; ve boi AptOpenMkTblDraw() ngay sau DrawRv2RsiLabels(); dat NGAY TREN bang nut chon khung M1 M5 M15 M30 / H1 H2 H4 H6 / H8 H12 D1 W1, cung mep trai): moi hang = 1 khung CO <IMB> hoac <LVN> (g_opnImlStr[] khac rong) HOAC <ice2> / <ice> hien thi > 100% hoac < -100% (tuc so goc > 100 hoac < 0; <ice> = RV1 tren thang "nen Ts", cung cach <ice> nhan RV1). Khung LON o TREN, khung NHO o DUOI. FORMAT hang [SUA OPNTBL-07] = O TRAI "<TF>[ <S$>$<Smax> <Z$>$<Zmax>] <ice2>%/<ice>%" | O PHAI "{<ORV2>[ <ldPv>]} {[<IMB><LVN> ]<BO>} [<RSI>/<dRSI> ]<TenMuc>[*] [<N><↑/↓>]" (AptOpenMkTblRowSplit(); moi o <= 62 ky tu vi OBJ_EDIT chi hien 63 ky tu; be rong tung o vua khit chu cua o do (hang <= 62 ky tu ghep thanh 1 o); <S$>$<Smax> <Z$>$<Zmax> lay tu nhan RV1; thieu <ice2> / <ice> -> "-"; phan rong bi bo). Khong khung nao thoa -> bang an. Bat/tat: InpOpnTblShow. [SUA OPNTBL-06] MAU chu hang: <ice2> > 100 va <ice> > 100 -> vang; <ice2> > 100 -> lime; <ice2> < -100 va <ice> < -100 -> trang; <ice2> < -100 -> do; con lai -> aqua. [SUA OPNTBL-02] Nhan (O+C)/2 tren chart CHI hien cac khung (>= 5m) co trong bang nay (AptOpenMkTblPass()); tat bang -> nhan hien du nhu cu.
 //     [SUA LVLRV1-01] RV1 = thang 19 muc tren "NEN RV1" (EMA Pivot tung muc: AptRvPivotEmaNow(useRv2 = false); <W%> rieng tung muc; muc to mau = gan (O+C)/2 cua nen dang chay nhat [SUA LVLRV1-02]), ve CUNG cot thoi gian voi nhan RV1 cua cac khung >= 5m (nen 1m hien tai + InpRv1LeftM1FutureBars nen 1m), object g_barLblPrefix + "RVLU" + <lvl>; chu = <TenMuc> <W%>/<doi W%>; khung khong du nen M1 (1w / 1nm) -> khong ve. Do DrawRv2RsiLabels() tinh san (g_rv1Lv*), AptLvlSrcAll() src = 2 doc.
 //     KHUNG  : khung dang chon o bang nut chon khung 1m..1nm (AptExtraLineTf()); bam lai nut dang sang = TAT -> khong co nhan. Thieu du lieu thang -> khong ve.
 //     NGUON  : Pv = EMA Pivot cua nen GIA cua khung (AptPivotEmaSeriesLvl()); Ts = "nen Ts" (IchiTsLvlAll()). Tinh boi AptLvlSrcAll().
@@ -10827,7 +10827,7 @@ string AptBoMidTxt(const int ti)
 //==================================================================
 //  [SUA OPNTBL-01] BANG THONG KE KHUNG: dat NGAY TREN bang nut chon khung (CreateTFPanels(): x2 = RV2_ApplyPanelShiftX(InpTFPanelX + TFPanelWidth() + InpTFPanelGapX), hang dau nut o y = InpTFPanelY), cung mep trai x2.
 //    Hang = khung (g_tfList[i]) thoa BAT KY: (a) <IMB><LVN> khac rong (g_opnImlStr[], DrawRv2RsiLabels() ghi, < 5 giay); (b) <ice2> hien thi > 100% hoac < -100% (so goc > 100 hoac < 0, AptIce2Disp());
-//    (c) <ice> (RV1 tren thang "nen Ts", g_rv1ValCache[]) hien thi > 100% hoac < -100%.  Noi dung hang = AptOpenMkTblRowSplit() [SUA OPNTBL-03] [SUA OPNTBL-07]; be rong moi cot theo o dai nhat.
+//    (c) <ice> (RV1 tren thang "nen Ts", g_rv1ValCache[]) hien thi > 100% hoac < -100%.  Noi dung hang = AptOpenMkTblRowSplit() [SUA OPNTBL-03] [SUA OPNTBL-07]; be rong tung o theo chu cua o do.
 //    Thu tu: khung LON o TREN, khung NHO o DUOI (hang cuoi sat hang nut dau M1 M5 M15 M30); khong du cho phia tren (y < 0) -> bo cac hang tren cung. Object OPNTBL_<k> (o trai) + OPNTBL_R<k> (o phai) (OBJ_EDIT chi doc), xoa trong DeleteTFPanels().
 //==================================================================
 // [SUA OPNTBL-02] Khung g_tfList[i] co nam trong bang thong ke khong? (dung chung cho bang AptOpenMkTblDraw() va cho viec LOC nhan (O+C)/2 tren chart trong AptOpenMkDraw())
@@ -10921,7 +10921,7 @@ string AptOpenMkTblRowTxt(const int ti, const string lvName, const string ice2Tx
    return t;
   }
 
-// [SUA OPNTBL-07] Hang BANG THONG KE tach 2 O (moi o <= 62 ky tu vi OBJ_EDIT chi hien toi da 63 ky tu): o TRAI = "<TF>[ <S$>$<Smax> <Z$>$<Zmax>] <ice2>%/<ice>%",
+// [SUA OPNTBL-07] Hang BANG THONG KE (AptOpenMkTblDraw() ghep lai thanh 1 o neu <= 62 ky tu, dai hon thi giu 2 O; moi o <= 62 ky tu vi OBJ_EDIT chi hien toi da 63 ky tu): o TRAI = "<TF>[ <S$>$<Smax> <Z$>$<Zmax>] <ice2>%/<ice>%",
 //   o PHAI = "{<ORV2>[ <ldPv>]} {[<IMB><LVN> ]<BO>} [<RSI>/<dRSI> ]<TenMuc>[*] <N><↑/↓>" (phan rong bi bo, cap {} rong bi bo; o phai co the rong).
 void AptOpenMkTblRowSplit(const int ti, const string lvName, const string ice2Txt, const string iceTxt, string &left, string &right)
   {
@@ -11005,7 +11005,6 @@ void AptOpenMkTblDraw()
    string rowTxt[14], rowTxt2[14], rowTip[14];   // [SUA OPNTBL-07] rowTxt = o TRAI, rowTxt2 = o PHAI
    color  rowClr[14];
    int n = 0;
-   int maxLenL = 0, maxLenR = 0;
    const ulong nowMs = GetTickCount64();
    for(int i = 0; i < nTf; i++)   // khung NHO -> LON; hang dau (nho nhat) nam duoi cung
      {
@@ -11034,10 +11033,6 @@ void AptOpenMkTblDraw()
          clrRow = clrRed;
       rowClr[n] = clrRow;
       rowTip[n] = "Khung " + g_tfLabel[i] + ":" + (hasIml ? " <IMB><LVN>" : "") + (out2 ? " <ice2> ngoai 0..100" : "") + (out1 ? " <ice> ngoai 0..100" : "");
-      if(StringLen(rowTxt[n]) > maxLenL)
-         maxLenL = StringLen(rowTxt[n]);
-      if(StringLen(rowTxt2[n]) > maxLenR)
-         maxLenR = StringLen(rowTxt2[n]);
       n++;
      }
    if(n == 0)
@@ -11051,12 +11046,7 @@ void AptOpenMkTblDraw()
    const int fsz = (InpTFBtnFontSize < 6) ? 6 : InpTFBtnFontSize;
    const int gapP = (InpTFPanelGapX < 0) ? 0 : InpTFPanelGapX;
    const int xL  = RV2_ApplyPanelShiftX(InpTFPanelX + TFPanelWidth() + gapP);   // cung x2 cua CreateTFPanels()
-   // [SUA OPNTBL-07] 2 cot, be rong MOI cot theo o dai nhat cua cot do (khong con 1 be rong chung cho ca hang -> het khoang trong thua va khong bi cat o 63 ky tu)
-   const int wA  = MathMax(30, (int)MathCeil(maxLenL * fsz * 0.8) + 12);
-   const int wB  = (maxLenR > 0) ? MathMax(30, (int)MathCeil(maxLenR * fsz * 0.8) + 12) : 0;
    const bool rightC = (InpTFPanelCorner == CORNER_RIGHT_UPPER || InpTFPanelCorner == CORNER_RIGHT_LOWER);
-   const int xA  = rightC ? xL + wB : xL;   // goc phai: khoang cach tinh tu mep PHAI -> cot trai nam xa mep hon
-   const int xB  = rightC ? xL : xL + wA;
    const int yOw = InpTFPanelY;      // mep tren hang nut dau cua bang nut chon khung
    int used = 0;
    for(int j = 0; j < n; j++)        // j = 0: hang NHO nhat, sat bang nut khung; j tang -> di len tren (khung lon hon)
@@ -11064,11 +11054,24 @@ void AptOpenMkTblDraw()
       const int y = yOw - g - rh - j * (rh + g);
       if(y < 0)
          break;
-      AptOpenMkTblRowPut(g_opnTblPrefix + IntegerToString(j), xA, y, wA, rh, rowTxt[j], rowTip[j], rowClr[j]);
-      if(wB > 0 && rowTxt2[j] != "")
-         AptOpenMkTblRowPut(g_opnTblPrefix + "R" + IntegerToString(j), xB, y, wB, rh, rowTxt2[j], rowTip[j], rowClr[j]);
+      // [SUA OPNTBL-07] be rong tung O vua khit chu cua CHINH o do (khong chung be rong cho ca bang -> khong con khoang trong thua):
+      //   hang <= 62 ky tu -> 1 o duy nhat; dai hon (OBJ_EDIT chi hien 63 ky tu) -> tach o TRAI + o PHAI sat nhau, moi o <= 62 ky tu.
+      const string whole = rowTxt[j] + ((rowTxt2[j] != "") ? " " + rowTxt2[j] : "");
+      const string nmL = g_opnTblPrefix + IntegerToString(j);
+      const string nmR = g_opnTblPrefix + "R" + IntegerToString(j);
+      if(StringLen(whole) <= 62)
+        {
+         const int wW = MathMax(30, (int)MathCeil(StringLen(whole) * fsz * 0.76) + 10);
+         AptOpenMkTblRowPut(nmL, xL, y, wW, rh, whole, rowTip[j], rowClr[j]);
+         ObjectDelete(0, nmR);
+        }
       else
-         ObjectDelete(0, g_opnTblPrefix + "R" + IntegerToString(j));
+        {
+         const int wA = MathMax(30, (int)MathCeil(StringLen(rowTxt[j])  * fsz * 0.76) + 10);
+         const int wB = MathMax(30, (int)MathCeil(StringLen(rowTxt2[j]) * fsz * 0.76) + 10);
+         AptOpenMkTblRowPut(nmL, rightC ? xL + wB : xL,      y, wA, rh, rowTxt[j],  rowTip[j], rowClr[j]);   // goc phai: khoang cach tinh tu mep PHAI -> o trai nam xa mep hon
+         AptOpenMkTblRowPut(nmR, rightC ? xL      : xL + wA, y, wB, rh, rowTxt2[j], rowTip[j], rowClr[j]);
+        }
       used++;
      }
    for(int q = used; q < 14; q++)
