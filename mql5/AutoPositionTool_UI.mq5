@@ -14289,7 +14289,7 @@ SStat g_st;
 
 void HistAdd(const SimPos &p);
 void SpmStatsDraw();
-void EwLadderDraw();   // [SUA ELLIOTT-09] thang moc song Elliott duoi nut DONG TAT CA
+void EwLadderDraw();   // [SUA ELLIOTT-09] nhan moc song Elliott gan voi thang gia
 void SlRecord(const int id, const int type);   // chot gia chan lo luc vao lenh (muc 7A)
 void SlDrop(const int id);                    // xoa gia chan lo + vach khi dong lenh (muc 7A)
 
@@ -15959,7 +15959,7 @@ void UpdateAll(bool draw)
 
    g_needRedraw = false;
    CreatePanel();
-   EwLadderDraw();        // [SUA ELLIOTT-09] thang moc song Elliott, sat duoi nut DONG TAT CA (doc vi tri nut vua tao o CreatePanel())
+   EwLadderDraw();        // [SUA ELLIOTT-09] nhan moc song Elliott tai dung gia cua moc (di theo thang gia)
    DrawLines();
    DrawStopLossMarks();   // vach chan lo -----STB / -----STS (gia chot luc vao lenh)
    DrawSpeedLabel();      // [SUA SPD-01] nhan toc do $/s duoi day nen 1m
@@ -17887,7 +17887,7 @@ string EwPtName(const int i)
 #define EW_M1CAP   100000    // tran so nen M1 cho 1 khung (khung lon -> it diem hon; khung < 40 diem bi bo qua, vd 1w / 1nm)
 input group             "=== 12. BANG SONG ELLIOTT (tren bang thong ke khung, sat mep trai chart) ==="
 input bool              InpEwAlertPe        = false;  // [SUA ELLIOTT-06] Alert (hop thoai) khi Pe tot nhat doi (them dong goi y tren bang + dong Print trong tab Experts luon co)
-input bool              InpShowElliottLadder = true;  // [SUA ELLIOTT-09] Thang doc cac MOC song Elliott cua cac khung da phat hien, SAT DUOI nut DONG TAT CA (dang "<khung> <moc> <huong><moc tiep theo>")
+input bool              InpShowElliottLadder = true;  // [SUA ELLIOTT-09] Ve MOC song Elliott cua cac khung da phat hien TREN CHART, GAN VOI THANG GIA (nhan tai dung gia cua moc, dang "<khung> <moc> <huong><moc tiep theo>")
 input bool              InpShowElliottTable = true;   // [SUA ELLIOTT-01] Hien bang song Elliott 5 + ABC theo tung khung (PP RV1 + RSI), ngay tren bang thong ke khung, sat mep trai chart
 
 double   g_ewH   [14][EW_PTS];
@@ -18059,10 +18059,11 @@ string g_exTxt [SPM_ST_MAXROWS];
 color  g_exClr [SPM_ST_MAXROWS];
 int g_ewMaxLenL = 0;   // so ky tu cua o dai nhat cot trai / cot phai (SpmStatsDraw() tinh be rong tung cot)
 int g_ewMaxLenR = 0;
-// [SUA ELLIOTT-09] ket qua theo tung khung (EwBuild() ghi, theo Pe DANG DUNG) cho thang moc EwLadderDraw(): co song ro rang, huong (+1 TANG / -1 GIAM), moc dang o (1..8 = 1..5, A, B, C), chu giai khi re chuot
+// [SUA ELLIOTT-09] ket qua theo tung khung (EwBuild() ghi, theo Pe DANG DUNG) cho nhan moc EwLadderDraw(): co song ro rang, huong (+1 TANG / -1 GIAM), moc dang o (1..8 = 1..5, A, B, C), chu giai khi re chuot
 bool   g_ewLadOk  [14];
 int    g_ewLadDir [14];
 int    g_ewLadWave[14];
+double g_ewLadPx  [14];   // gia (PP-RV1 EMA) cua moc dang o
 string g_ewLadTip [14];
 
 void EwBuild()
@@ -18186,6 +18187,7 @@ void EwBuild()
       g_ewLadOk  [i] = true;
       g_ewLadDir [i] = res.dir;
       g_ewLadWave[i] = w;
+      g_ewLadPx  [i] = res.px[w];
       g_ewRows[row] = EwTrim(g_tfLabel[i] + " " + (up ? "TANG " : "GIAM ") + EwStepName(w) + " " + EwMeaning(res.dir, w)
                            + " | Gia " + EwPriceRule(res.dir, w, res.px, _Digits), 62);
       string t = "RSI: " + EwRsiRule(res.dir, w) + " | nay " + IntegerToString((int)MathRound(res.rsiNow)) + " (";
@@ -18252,26 +18254,31 @@ void EwLadderDelete()
    ObjectsDeleteAll(0, SPM_PFX + "ELAD_");
   }
 
-//--- [SUA ELLIOTT-09] THANG DOC cac MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), SAT DUOI nut "DONG TAT CA" (cung X, cung be rong nut; doc vi tri nut qua ObjectGetInteger).
-//    Moi khung 1 o (OBJ_EDIT chi doc), khung nho o tren:  "<khung> <moc> <huong><moc tiep theo>"  vd "15m 3 ↓4" = khung 15m dang o moc 3 (song 3), buoc ke tiep di XUONG toi moc 4.
-//    Moc: 1 2 3 4 5 A B C; sau C la 1 (chu ky moi). Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc. Xanh = Elliott TANG, do = GIAM; re chuot vao o = chu giai day du (gia, RSI).
-//    Chi ve khi goc neo la goc TREN (thang xep xuong duoi nut). Tat bang input InpShowElliottLadder.
+//--- [SUA ELLIOTT-09] MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), VE TREN CHART GAN VOI THANG GIA: moi khung 1 nhan OBJ_TEXT dat DUNG TAI GIA cua moc
+//    dang o (gia PP-RV1 EMA cua diem do, cung don vi thang gia chart -> keo / gian thang gia thi nhan di theo), ngay ben phai nen cuoi (can chart co le phai: nut "Chart shift" cua MT5).
+//    Nhan: "<khung> <moc> <huong><moc tiep theo>"  vd "15m 3 ↓4" = khung 15m dang o moc 3 (song 3), buoc ke tiep di XUONG toi moc 4.
+//    Moc: 1 2 3 4 5 A B C; sau C la 1 (chu ky moi). Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc.
+//    Cac moc cach nhau duoi 1 dong chu (tinh theo pixel cua thang gia hien tai) xep so le sang phai de khong de len nhau. Xanh = Elliott TANG, do = GIAM; re chuot vao nhan = chu giai day du. Tat bang InpShowElliottLadder.
 void EwLadderDraw()
   {
-   if(!InpShowElliottLadder || ObjectFind(0, BTN_CLOSEALL) < 0 || InpSpmCorner == CORNER_LEFT_LOWER || InpSpmCorner == CORNER_RIGHT_LOWER)
+   if(!InpShowElliottLadder)
      {
       EwLadderDelete();
       return;
      }
    EwRefresh();
-   const int bx = (int)ObjectGetInteger(0, BTN_CLOSEALL, OBJPROP_XDISTANCE);
-   const int by = (int)ObjectGetInteger(0, BTN_CLOSEALL, OBJPROP_YDISTANCE);
-   const int bw = (int)ObjectGetInteger(0, BTN_CLOSEALL, OBJPROP_XSIZE);
-   const int bh = (int)ObjectGetInteger(0, BTN_CLOSEALL, OBJPROP_YSIZE);
-   const int rh = 15;
+   const datetime t0 = iTime(_Symbol, _Period, 0);
+   const int      ps = PeriodSeconds(_Period);
+   if(t0 <= 0 || ps <= 0)
+      return;
+   const double pMax = ChartGetDouble(0, CHART_PRICE_MAX);
+   const double pMin = ChartGetDouble(0, CHART_PRICE_MIN);
+   const long   hPx  = ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
+   const double thr  = (hPx > 0 && pMax > pMin) ? (pMax - pMin) * 14.0 / (double)hPx : 0.0;   // ~1 dong chu (14 px) tinh ra gia
    static string s_txt[14];
    static color  s_clr[14];
    static string s_tip[14];
+   double used[14];
    int r = 0;
    for(int i = 0; i < 14; i++)
      {
@@ -18283,28 +18290,29 @@ void EwLadderDraw()
       const bool toTop = ((nx % 2) == 1) == up;                 // toi dinh (len) ?
       const string tx = g_tfLabel[i] + " " + EwMk(w) + " " + ShortToString(toTop ? 0x2191 : 0x2193) + EwMk(nx);
       const color  cl = up ? C'80,220,120' : C'255,110,110';
+      const double px = g_ewLadPx[i];
+      int slot = 0;
+      for(int u = 0; u < r; u++)
+         if(MathAbs(px - used[u]) < thr)
+            slot++;
+      used[r] = px;
       const string nm = SPM_PFX + "ELAD_" + IntegerToString(r);
       bool fresh = false;
       if(ObjectFind(0, nm) < 0)
         {
          fresh = true;
-         ObjectCreate(0, nm, OBJ_EDIT, 0, 0, 0);
-         ObjectSetInteger(0, nm, OBJPROP_READONLY,     true);
-         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE,   false);
-         ObjectSetInteger(0, nm, OBJPROP_HIDDEN,       true);
-         ObjectSetInteger(0, nm, OBJPROP_ALIGN,        ALIGN_LEFT);
-         ObjectSetInteger(0, nm, OBJPROP_BGCOLOR,      C'28,28,28');
-         ObjectSetInteger(0, nm, OBJPROP_BORDER_COLOR, clrDimGray);
-         ObjectSetString (0, nm, OBJPROP_FONT,         InpSpmFontName);
-         ObjectSetInteger(0, nm, OBJPROP_FONTSIZE,     MathMax(7, InpSpmFontSize - 1));
+         ObjectCreate(0, nm, OBJ_TEXT, 0, t0, px);
+         ObjectSetInteger(0, nm, OBJPROP_ANCHOR,     ANCHOR_LEFT);
+         ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
+         ObjectSetInteger(0, nm, OBJPROP_HIDDEN,     true);
+         ObjectSetInteger(0, nm, OBJPROP_BACK,       false);
+         ObjectSetString (0, nm, OBJPROP_FONT,       "Arial");
+         ObjectSetInteger(0, nm, OBJPROP_FONTSIZE,   9);
          s_txt[r] = "#init#";
          s_tip[r] = "#init#";
         }
-      ObjectSetInteger(0, nm, OBJPROP_CORNER,    InpSpmCorner);
-      ObjectSetInteger(0, nm, OBJPROP_XDISTANCE, bx);
-      ObjectSetInteger(0, nm, OBJPROP_YDISTANCE, by + bh + 2 + r * rh);
-      ObjectSetInteger(0, nm, OBJPROP_XSIZE,     bw);
-      ObjectSetInteger(0, nm, OBJPROP_YSIZE,     rh);
+      ObjectSetInteger(0, nm, OBJPROP_TIME,  0, t0 + (datetime)(ps * (2 + slot * 7)));   // ben phai nen cuoi, so le theo slot
+      ObjectSetDouble (0, nm, OBJPROP_PRICE, 0, px);
       if(s_txt[r] != tx)
         {
          ObjectSetString(0, nm, OBJPROP_TEXT, tx);
@@ -18322,7 +18330,7 @@ void EwLadderDraw()
         }
       r++;
      }
-   for(int k = r; k < 14; k++)   // khung het co song -> xoa o thua
+   for(int k = r; k < 14; k++)   // khung het co song -> xoa nhan thua
      {
       const string nm = SPM_PFX + "ELAD_" + IntegerToString(k);
       if(ObjectFind(0, nm) >= 0)
