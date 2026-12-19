@@ -210,7 +210,7 @@ input bool        InpMainShow   = true;      // [SUA MAINLN-01] Ve len cua so GI
 input int         InpMainBars   = 300;       // So nen chart gan nhat ve duong len cua so chinh (moi doan 1 object)
 
 input group "=== Duong Tenkan-sen (cua so chinh) ==="
-input bool        InpTsLine     = true;      // [SUA TS-01] Ve duong Tenkan-sen cua khung tinh len cua so GIA (duong lien noi cac nen khung tinh; cap nhat theo tick; nguon Ts + duong chinh bat thi khong ve them vi duong chinh da la Tenkan-sen)
+input bool        InpTsLine     = true;      // [SUA TS-01] Ve duong Tenkan-sen cua khung tinh len cua so GIA (duong lien noi cac nen khung tinh; cap nhat theo tick; nguon Ts + InpMainShow: luon ve vi day la duong chinh cua nguon Ts)
 input color       InpTsColor    = clrRed;    // Mau duong Tenkan-sen
 input int         InpTsWidth    = 1;         // Do day duong Tenkan-sen
 input int         InpTsBars     = 300;       // So nen KHUNG TINH gan nhat ve duong Tenkan-sen
