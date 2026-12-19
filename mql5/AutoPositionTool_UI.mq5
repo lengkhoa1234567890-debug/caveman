@@ -17887,7 +17887,7 @@ string EwPtName(const int i)
 #define EW_M1CAP   100000    // tran so nen M1 cho 1 khung (khung lon -> it diem hon; khung < 40 diem bi bo qua, vd 1w / 1nm)
 input group             "=== 12. BANG SONG ELLIOTT (tren bang thong ke khung, sat mep trai chart) ==="
 input bool              InpEwAlertPe        = false;  // [SUA ELLIOTT-06] Alert (hop thoai) khi Pe tot nhat doi (them dong goi y tren bang + dong Print trong tab Experts luon co)
-input bool              InpShowElliottLadder = true;  // [SUA ELLIOTT-09] Ve MOC song Elliott cua cac khung da phat hien TREN CHART, GAN VOI THANG GIA (nhan tai dung gia cua moc, dang "<khung> <moc> <huong><moc tiep theo>")
+input bool              InpShowElliottLadder = true;  // [SUA ELLIOTT-09] Ve MOC song Elliott cua cac khung da phat hien TREN CHART, GAN VOI THANG GIA (nhan tai dung gia cua moc, dang "<khung> <TANG|GIAM> <moc> <huong><moc tiep theo>")
 input bool              InpShowElliottTable = true;   // [SUA ELLIOTT-01] Hien bang song Elliott 5 + ABC theo tung khung (PP RV1 + RSI), ngay tren bang thong ke khung, sat mep trai chart
 
 double   g_ewH   [14][EW_PTS];
@@ -18256,7 +18256,7 @@ void EwLadderDelete()
 
 //--- [SUA ELLIOTT-09] MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), VE TREN CHART GAN VOI THANG GIA: moi khung 1 nhan OBJ_TEXT dat DUNG TAI GIA cua moc
 //    dang o (gia PP-RV1 EMA cua diem do, cung don vi thang gia chart -> keo / gian thang gia thi nhan di theo), ngay ben phai nen cuoi (can chart co le phai: nut "Chart shift" cua MT5).
-//    Nhan: "<khung> <moc> <huong><moc tiep theo>"  vd "15m 3 ↓4" = khung 15m dang o moc 3 (song 3), buoc ke tiep di XUONG toi moc 4.
+//    Nhan: "<khung> <TANG|GIAM> <moc> <huong><moc tiep theo>"  vd "15m TANG 3 ↓4" = khung 15m, song Elliott TANG, dang o moc 3 (song 3), buoc ke tiep di XUONG toi moc 4.
 //    Moc: 1 2 3 4 5 A B C; sau C la 1 (chu ky moi). Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc.
 //    Cac moc cach nhau duoi 1 dong chu (tinh theo pixel cua thang gia hien tai) xep so le sang phai de khong de len nhau. Xanh = Elliott TANG, do = GIAM; re chuot vao nhan = chu giai day du. Tat bang InpShowElliottLadder.
 void EwLadderDraw()
@@ -18288,7 +18288,7 @@ void EwLadderDraw()
       const int  nx  = (w >= 8) ? 1 : w + 1;
       const bool up  = (g_ewLadDir[i] > 0);
       const bool toTop = ((nx % 2) == 1) == up;                 // toi dinh (len) ?
-      const string tx = g_tfLabel[i] + " " + EwMk(w) + " " + ShortToString(toTop ? 0x2191 : 0x2193) + EwMk(nx);
+      const string tx = g_tfLabel[i] + (up ? " TANG " : " GIAM ") + EwMk(w) + " " + ShortToString(toTop ? 0x2191 : 0x2193) + EwMk(nx);
       const color  cl = up ? C'80,220,120' : C'255,110,110';
       const double px = g_ewLadPx[i];
       int slot = 0;
