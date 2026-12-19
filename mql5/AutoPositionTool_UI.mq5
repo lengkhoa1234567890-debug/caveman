@@ -18275,10 +18275,10 @@ void EwLadderDelete()
   }
 
 //--- [SUA ELLIOTT-09] MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), VE TREN CHART GAN VOI THANG GIA: moi khung 1 nhan OBJ_TEXT dat DUNG TAI GIA cua moc
-//    dang o (gia PP-RV1 EMA cua diem do, cung don vi thang gia chart -> keo / gian thang gia thi nhan di theo), ngay ben phai nen cuoi (can chart co le phai: nut "Chart shift" cua MT5).
+//    dang o (gia PP-RV1 EMA cua diem do, cung don vi thang gia chart -> keo / gian thang gia thi nhan di theo), dau chu SAT nen cuoi (chu keo sang trai tren vung gia, khong can le phai).
 //    Nhan: "<khung> <TANG|GIAM> <moc> <huong><moc tiep theo> <moc tiep theo kieu S3> <RSI cua moc tiep theo>"  vd "15m TANG 3 ↓4 S4 >50" = khung 15m, song TANG, dang o moc 3, buoc ke tiep di XUONG toi moc 4, RSI o moc 4 thuong > 50 (EwNextRsi()).
 //    Moc: 1 2 3 4 5 A B C; sau C la 1 (chu ky moi). Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc.
-//    Cac moc cach nhau duoi 1 dong chu (tinh theo pixel cua thang gia hien tai) xep so le sang phai de khong de len nhau. Xanh = Elliott TANG, do = GIAM; re chuot vao nhan = chu giai day du. Tat bang InpShowElliottLadder.
+//    Cac moc cach nhau duoi 1 dong chu (tinh theo pixel cua thang gia hien tai) xep so le sang trai de khong de len nhau. Xanh = Elliott TANG, do = GIAM; re chuot vao nhan = chu giai day du. Tat bang InpShowElliottLadder.
 void EwLadderDraw()
   {
    if(!InpShowElliottLadder)
@@ -18295,6 +18295,9 @@ void EwLadderDraw()
    const double pMin = ChartGetDouble(0, CHART_PRICE_MIN);
    const long   hPx  = ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
    const double thr  = (hPx > 0 && pMax > pMin) ? (pMax - pMin) * 14.0 / (double)hPx : 0.0;   // ~1 dong chu (14 px) tinh ra gia
+   const long   wPx  = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+   const long   vis  = ChartGetInteger(0, CHART_VISIBLE_BARS);
+   const double barPerPx = (wPx > 0 && vis > 0) ? (double)vis / (double)wPx : 0.1;   // so nen / 1 pixel ngang
    static string s_txt[14];
    static color  s_clr[14];
    static string s_tip[14];
@@ -18313,6 +18316,7 @@ void EwLadderDraw()
       const color  cl = up ? C'80,220,120' : C'255,110,110';
       const double px = g_ewLadPx[i];
       int slot = 0;
+      const int sb = (int)MathCeil(StringLen(tx) * 7.0 * barPerPx) + 1;   // be rong 1 nhan (~7 px / ky tu) doi ra so nen: xep so le khong de len nhau
       for(int u = 0; u < r; u++)
          if(MathAbs(px - used[u]) < thr)
             slot++;
@@ -18323,7 +18327,7 @@ void EwLadderDraw()
         {
          fresh = true;
          ObjectCreate(0, nm, OBJ_TEXT, 0, t0, px);
-         ObjectSetInteger(0, nm, OBJPROP_ANCHOR,     ANCHOR_LEFT);
+         ObjectSetInteger(0, nm, OBJPROP_ANCHOR,     ANCHOR_RIGHT);   // dau chu SAT nen cuoi, chu keo sang TRAI tren vung gia: luon nam trong khung nhin du chart khong co le phai
          ObjectSetInteger(0, nm, OBJPROP_SELECTABLE, false);
          ObjectSetInteger(0, nm, OBJPROP_HIDDEN,     true);
          ObjectSetInteger(0, nm, OBJPROP_BACK,       false);
@@ -18332,7 +18336,7 @@ void EwLadderDraw()
          s_txt[r] = "#init#";
          s_tip[r] = "#init#";
         }
-      ObjectSetInteger(0, nm, OBJPROP_TIME,  0, t0 + (datetime)(ps * (2 + slot * 7)));   // ben phai nen cuoi, so le theo slot
+      ObjectSetInteger(0, nm, OBJPROP_TIME,  0, t0 - (datetime)((long)ps * slot * sb));   // nen cuoi, so le sang trai theo slot
       ObjectSetDouble (0, nm, OBJPROP_PRICE, 0, px);
       if(s_txt[r] != tx)
         {
