@@ -123,9 +123,9 @@
 //                      tinh den dung nen 1m chua gio mo lenh, cung cong thuc AptWoodieDisplayLvlForTF()); thieu du lieu nen 1m -> "-".
 //     3. Lenh gia lap DA DONG chi co gia vao khi co file phu SPM_<symbol>_hpx.csv; lenh dong truoc do khong co trong danh sach (van nam trong 16 hang thong ke cu).
 //
-//  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY DUOI bang TK GIA LAP HOM NAY (cung X, cung be rong; object prefix "EW_") | tinh lai moi 5 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
+//  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY DUOI bang TK GIA LAP HOM NAY (cung X, cung be rong; object prefix "EW_") | tinh lai moi 2 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
 //     NGUON  : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1"): chuoi EMA PP + RSI(Pe, Wilder) cua CHINH chuoi do (cung <RSI>/<dRSI> cua thang RV1). Chuoi dai toi da EW_PTS = 100 nen RV1 / khung (EwSeries()).
-//     [SUA ELLIOTT-02] Dong 2 cua bang ghi "EMA <Pe> | RSI <Pe>" dang dung = nut Pe cua UI: doi Pe thi bang doi theo (toi da 5 giay), RSI tren thang RV1 cung doi cung Pe nen luon khop.
+//     [SUA ELLIOTT-02] Dong 2 cua bang ghi "EMA <Pe> | RSI <Pe>" dang dung = nut Pe cua UI: doi Pe thi bang doi theo (toi da 2 giay), RSI tren thang RV1 cung doi cung Pe nen luon khop.
 //     FORMAT : [SUA ELLIOTT-04] DAT o khoang trong phia DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (khong du cho -> cot thu 3); be rong theo hang dai nhat. 2 hang dau = tieu de + "EMA <Pe> | RSI <Pe>" (nut Pe cua UI);
 //              [SUA ELLIOTT-05] moi nhan chart chi hien toi da 63 ky tu -> bang 2 COT (object EW_ = cot trai, EX_ = cot phai, moi o <= 62 ky tu); moi khung co song ro rang = 1 HANG gom 2 o:
 //              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia phai giu / phai vuot, kem gia PP-RV1 cua diem s0..s5 / A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
@@ -18648,7 +18648,7 @@ void SpmStatsDraw()
    //   [SUA ELLIOTT-03] Khong du chieu cao phia duoi (vuot chieu cao chart) -> chuyen sang COT THU 3 (ben canh bang TK THAT) tai Y cua 2 bang tren; van khong du -> day bang sat day chart.
    if(InpShowElliottTable)
      {
-      if(g_ewLast == 0 || TimeLocal() - g_ewLast >= 5)
+      if(g_ewLast == 0 || TimeLocal() - g_ewLast >= 2)
         {
          EwBuild();
          g_ewLast = TimeLocal();
