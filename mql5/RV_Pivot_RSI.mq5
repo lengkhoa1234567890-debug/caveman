@@ -29,8 +29,8 @@
 //|     Nhan cuoi duong ghi "Ts:<RSI>"; nut chon muc Pivot / TenMuc va   |
 //|     <diffavg> khong ap dung. Duong gia = chinh duong Tenkan-sen.     |
 //|   - [SUA TS-01] Ve DUONG TENKAN-SEN cua khung tinh len cua so chinh|
-//|     (duong lien noi cac nen; khong ve neu nguon Ts: duong chinh da la |
-//|     Tenkan-sen), cap nhat theo tick (InpTsLine).                      |
+//|     (duong lien noi cac nen), cap nhat theo tick (InpTsLine). Nguon  |
+//|     Ts: cua so chinh CHI ve Tenkan-sen (khong ve duong RV / EMA).    |
 //|   - [SUA EW-01] SONG ELLIOTT 5 + ABC (cung bo do cua AutoPositionTool_|
 //|     UI, ban chinh xac cua EwAnalyze()): chay tren chuoi EMA Pivot +  |
 //|     RSI cua muc dang chon (BangUI: muc chon o bang; TenMuc: PP) cua |
@@ -1411,7 +1411,8 @@ void PutMkArrow(const string tag, const int j, const datetime &ct[], const doubl
 
 void PutMain(const int j, const datetime &ct[])
   {
-   PutSeg(j, ct);
+   if(InpSrc != SRC_TENKAN)   // [SUA TS-01] nguon Ts: duong cua so chinh = duong Tenkan-sen (TsLineAll()), khong ve them duong gia EMA Pivot / RV
+      PutSeg(j, ct);
    if(j >= ArraySize(g_pxV))
       return;
    PutMkArrow("M1_", j, ct, BufMark[j],  g_mkPx[j],  InpMarkCode,  InpMarkColor,  InpMarkSize);
@@ -1486,10 +1487,10 @@ void DeleteTs()
       ObjectsDeleteAll(0, g_tsPrefix, 0, -1);
   }
 
-//--- nguon Ts + duong chinh dang bat: duong RSI-gia CHINH LA Tenkan-sen -> khong ve them duong Tenkan-sen (tranh trung)
+//--- nguon Ts + cua so chinh bat: cua so chinh CHI ve Tenkan-sen (khong ve duong RV / EMA Pivot); cac nguon khac: theo InpTsLine
 bool TsLineWanted()
   {
-   return InpTsLine && !(InpSrc == SRC_TENKAN && InpMainShow);
+   return InpTsLine || (InpSrc == SRC_TENKAN && InpMainShow);
   }
 
 //--- doan k (k >= 1) noi diem k - 1 -> k: (open time nen khung tinh, Tenkan-sen) -> duong LIEN, khong co khoang ho giua cac nen
