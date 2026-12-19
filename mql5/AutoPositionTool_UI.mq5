@@ -116,10 +116,10 @@
 //                      tinh den dung nen 1m chua gio mo lenh, cung cong thuc AptWoodieDisplayLvlForTF()); thieu du lieu nen 1m -> "-".
 //     3. Lenh gia lap DA DONG chi co gia vao khi co file phu SPM_<symbol>_hpx.csv; lenh dong truoc do khong co trong danh sach (van nam trong 16 hang thong ke cu).
 //
-//  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY DUOI bang TK GIA LAP HOM NAY (cung X, cung be rong; object prefix "EW_") | tinh lai moi 2 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
+//  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY TREN bang thong ke khung (OPNTBL_), mep trai sat mep trai chart (object prefix "EW_" / "EX_") | tinh lai moi 2 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
 //     NGUON  : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1"): chuoi EMA PP + RSI(Pe, Wilder) cua CHINH chuoi do (cung <RSI>/<dRSI> cua thang RV1). Chuoi dai toi da EW_PTS = 100 nen RV1 / khung (EwSeries()).
 //     [SUA ELLIOTT-02] O PHAI cua hang tieu de ghi "EMA <Pe> | RSI <Pe> (nut Pe cua UI)" = Pe dang dung: doi Pe thi bang tinh lai theo (toi da 2 giay), RSI tren thang RV1 cung doi cung Pe nen khop (lech vai don vi do chuoi dai hon, xem EwSeries()).
-//     FORMAT : [SUA ELLIOTT-04] DAT o khoang trong phia DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (khong du cho -> cot thu 3); be rong theo hang dai nhat. 3 hang dau = (1) tieu de + "EMA <Pe> | RSI <Pe>", (2) GOI Y Pe + so khung co song theo tung Pe, (3) tieu de cot; roi MOI khung co song 1 hang;
+//     FORMAT : [SUA ELLIOTT-07] DAT NGAY TREN bang thong ke khung (day bang sat hang tren cung cua bang do; bang do an -> sat tren hang nut khung), mep TRAI sat mep trai chart; be rong theo hang dai nhat. 3 hang dau = (1) tieu de + "EMA <Pe> | RSI <Pe>", (2) GOI Y Pe + so khung co song theo tung Pe, (3) tieu de cot; roi MOI khung co song 1 hang;
 //              [SUA ELLIOTT-05] moi nhan chart chi hien toi da 63 ky tu -> bang 2 COT (object EW_ = cot trai, EX_ = cot phai, moi o <= 62 ky tu); moi khung co song ro rang = 1 HANG gom 2 o:
 //              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia: ko thung / ko vuot = phai giu, vuot / thung = phai vuot; kem gia PP-RV1 cua diem s0, s1, s3, s4, s5 hoac A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
 //              (TANG = Elliott tang 5 song len + ABC xuong; GIAM = nguoc lai; buoc = 2->3 ... 5->A, A->B, B->C; hang vang = RSI chua khop het luat).
@@ -435,6 +435,7 @@ bool            g_opnQH2[14];
 bool            g_opnQH1[14];
 int             g_opnQI2[14];
 int             g_opnQI1[14];
+int             g_opnTblTopY   = -1;          // [SUA ELLIOTT-07] Y (px) mep TREN hang tren cung cua bang thong ke khung (AptOpenMkTblDraw() ghi; -1 = bang dang an) -> bang song Elliott dat ngay tren do
 string          g_opnTblPrefix = "OPNTBL_";   // [SUA OPNTBL-01] cac hang bang thong ke khung (OBJ_EDIT chi doc) "OPNTBL_<k>"
 string          g_zsSndPrefix  = "ZSSND_";   // nut "ZSSND_BTN", o nhap "ZSSND_EDT", cac hang bang "ZSSND_R<k>"
 int             g_zsUiX = 0, g_zsUiRowY = 0, g_zsUiW = 0, g_zsUiH = 0;   // toa do bang (do CreateZsSndPanel() ghi)
@@ -10996,6 +10997,7 @@ void AptOpenMkTblRowPut(const string nm, const int x, const int y, const int w, 
 
 void AptOpenMkTblDraw()
   {
+   g_opnTblTopY = -1;
    if(!InpOpnTblShow || !InpShowTFPanels)
      {
       ObjectsDeleteAll(0, g_opnTblPrefix);
@@ -11056,6 +11058,7 @@ void AptOpenMkTblDraw()
          break;
       // [SUA OPNTBL-07] be rong tung O vua khit chu cua CHINH o do (khong chung be rong cho ca bang -> khong con khoang trong thua):
       //   hang <= 62 ky tu -> 1 o duy nhat; dai hon (OBJ_EDIT chi hien 63 ky tu) -> tach o TRAI + o PHAI sat nhau, moi o <= 62 ky tu.
+      g_opnTblTopY = y;
       const string whole = rowTxt[j] + ((rowTxt2[j] != "") ? " " + rowTxt2[j] : "");
       const string nmL = g_opnTblPrefix + IntegerToString(j);
       const string nmR = g_opnTblPrefix + "R" + IntegerToString(j);
@@ -17516,7 +17519,7 @@ void LvlSrcPanelDraw(const int x, const int yBottom, const int w)
   }
 
 //==================================================================
-//  [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (ve NGAY DUOI bang "TK GIA LAP HOM NAY", prefix object "EW_")
+//  [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (ve NGAY TREN bang thong ke khung OPNTBL_, mep trai sat mep trai chart; prefix object "EW_" / "EX_")
 //    NGUON : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1") = chuoi EMA(Pe) cua PP tren cac nen RV1 DA DONG + nen dang chay; GIA = chuoi nay, RSI = RSI(Pe, Wilder) CUA CHINH chuoi nay
 //            (cung cach <RSI>/<dRSI> cua thang RV1, AptRvSerRsiTxt()). Chuoi nay do EwSeries() tu dung (toi da EW_PTS = 100 nen, dai hon g_rvpvSer[] 60 diem cua thang RV1) nen RSI co the lech vai don vi so voi thang.
 //            Moi khung tinh doc lap; khung thieu nen M1 (1w / 1nm), < 40 nen RV1, hoac chuoi ngan hon Pe + 12 diem -> bo qua (khong hien, khong bao ly do).
@@ -17880,9 +17883,9 @@ string EwPtName(const int i)
 //    CHI KHAC so diem (g_rvpvSer[] chi 60 diem la khong du cho 5 song + ABC). Cache nen da dong theo khung (tinh lai khi khung sang nen moi); khong dung g_rvpvH/L/C / g_rvpvSer nen khong dong den noi khac.
 #define EW_PTS     100       // so nen RV1 DA DONG toi da / khung
 #define EW_M1CAP   100000    // tran so nen M1 cho 1 khung (khung lon -> it diem hon; khung < 40 diem bi bo qua, vd 1w / 1nm)
-input group             "=== 12. BANG SONG ELLIOTT (duoi bang TK GIA LAP HOM NAY) ==="
+input group             "=== 12. BANG SONG ELLIOTT (tren bang thong ke khung, sat mep trai chart) ==="
 input bool              InpEwAlertPe        = false;  // [SUA ELLIOTT-06] Alert (hop thoai) khi Pe tot nhat doi (them dong goi y tren bang + dong Print trong tab Experts luon co)
-input bool              InpShowElliottTable = true;   // [SUA ELLIOTT-01] Hien bang song Elliott 5 + ABC theo tung khung (PP RV1 + RSI), ngay duoi bang TK GIA LAP HOM NAY
+input bool              InpShowElliottTable = true;   // [SUA ELLIOTT-01] Hien bang song Elliott 5 + ABC theo tung khung (PP RV1 + RSI), ngay tren bang thong ke khung, sat mep trai chart
 
 double   g_ewH   [14][EW_PTS];
 double   g_ewL   [14][EW_PTS];
@@ -18247,8 +18250,8 @@ void SpmStatsDraw()
    LvlSrcPanelDraw(x2, y0 + g_rtRowsUsed * 13 + 6, w);
 
    // [SUA ELLIOTT-01] bang SONG ELLIOTT 5 + ABC, tinh lai moi 2 giay (EwBuild(): quet 8 Pe x 14 khung; ve lai moi lan SpmStatsDraw() goi).
-   //   [SUA ELLIOTT-04] DAT O KHOANG TRONG PHIA DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (cung X voi bang GIA LAP), be rong theo hang dai nhat -> MOI KHUNG 1 HANG DAI, de doc.
-   //   [SUA ELLIOTT-03] Khong du chieu cao phia duoi (vuot chieu cao chart) -> chuyen sang COT THU 3 (ben canh bang TK THAT) tai Y cua 2 bang tren; van khong du -> day bang sat day chart.
+   //   [SUA ELLIOTT-07] DAT NGAY TREN bang thong ke khung (OPNTBL_, AptOpenMkTblDraw()): day bang Elliott sat hang tren cung cua bang do (cach InpTFBtnGap px), mep TRAI bang sat mep TRAI chart (x = 0);
+   //   bang thong ke khung dang an / khong co hang -> sat tren hang nut khung (InpTFPanelY). Khong du cho phia tren (y < 0) -> dat y = 0 (de len bang thong ke khung). 2 cot EW_ / EX_ sat nhau, be rong theo hang dai nhat moi cot.
    if(InpShowElliottTable)
      {
       if(g_ewLast == 0 || TimeLocal() - g_ewLast >= 2)
@@ -18256,32 +18259,22 @@ void SpmStatsDraw()
          EwBuild();
          g_ewLast = TimeLocal();
         }
-      const int  ewH      = g_ewRowsUsed * 13 + 6;
-      const long chH      = ChartGetInteger(0, CHART_HEIGHT_IN_PIXELS);
-      const long chW      = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
-      const int  stBottom = y0 + g_stRowsUsed * 13 + 6;
-      const int  rtBottom = y0 + g_rtRowsUsed * 13 + 6 + 2 * (h + g);   // nhu LvlSrcPanelDraw(): hang nut Pv / Ts / RV1 + nut Snd Mk
-      int ewX = x;
-      int ewY = MathMax(stBottom, rtBottom) + 4;
-      if(chH > 0 && ewY + ewH > (int)chH)
-        {
-         ewX = right ? x2 - (w + 6) : x2 + w + 6;
-         if(ewX < 0)
-            ewX = 0;
-         ewY = y0;
-         if(ewY + ewH > (int)chH)
-            ewY = MathMax(0, (int)chH - ewH);
-        }
+      const int  ewH  = g_ewRowsUsed * 13 + 6;
+      const long chW  = ChartGetInteger(0, CHART_WIDTH_IN_PIXELS);
+      const int  base = (g_opnTblTopY >= 0) ? g_opnTblTopY : InpTFPanelY;
+      int ewY = base - g - ewH;
+      if(ewY < 0)
+         ewY = 0;
       int wA = g_ewMaxLenL * 11 / 2 + 14;   // ~5.5 px / ky tu (Arial 8), cot TRAI
       int wB = g_ewMaxLenR * 11 / 2 + 14;   // cot PHAI
-      const int room = (int)chW - ewX - 4;
-      if(chW > 0 && wA + wB > room && room > 2 * w)   // chart hep -> thu nho 2 cot theo ti le
+      if(chW > 0 && wA + wB > (int)chW)     // chart hep -> thu nho 2 cot theo ti le
         {
-         wA = room * wA / (wA + wB);
-         wB = room - wA;
+         wA = (int)chW * wA / (wA + wB);
+         wB = (int)chW - wA;
         }
-      const int xA = right ? ewX + wB : ewX;   // goc phai: khoang cach tinh tu mep PHAI -> cot trai nam xa mep hon
-      const int xB = right ? ewX : ewX + wA;
+      // mep TRAI sat mep trai chart: goc trai -> cot trai x = 0; goc phai (x = khoang cach tu mep PHAI) -> mep phai bang cach mep phai chart (chW - wA - wB)
+      int xB = right ? MathMax(0, (int)chW - wA - wB) : wA;
+      int xA = right ? xB + wB : 0;
       StPaint("EW_", xA, ewY, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed, wA);
       StPaint("EX_", xB, ewY, g_exRows, g_exCols, g_exTxt, g_exClr, g_ewRowsUsed, wB);
      }
