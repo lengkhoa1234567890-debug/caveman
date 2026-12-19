@@ -17992,7 +17992,7 @@ bool EwBars(const ENUM_TIMEFRAMES tf, const int idx, const int pts)
   }
 
 //--- p[] / r[] = chuoi EMA PP (muc 0 thang RV1) va RSI(Pe, Wilder) cua CHINH chuoi do, theo thu tu THOI GIAN (0 = cu nhat); tra so diem (0 = that bai / thieu du lieu).
-//    Diem s >= 1 dung nen RV DA DONG shift s + 1 (g_ewH/L/C[idx][s]), diem s = 0 dung nen RV DANG CHAY (AptRvPivotRunBar()), seed tai diem CU NHAT - nhu AptRvPivotEmaNow().
+//    Diem s >= 1 dung nen RV DA DONG shift s (g_ewH/L/C[idx][s - 1]), diem s = 0 dung nen RV DANG CHAY (AptRvPivotRunBar()), seed tai diem CU NHAT - nhu AptRvPivotEmaNow().
 int EwSeries(const int idx, const int pe, double &p[], double &r[])
   {
    const ENUM_TIMEFRAMES tf = g_tfList[idx];
@@ -18011,9 +18011,9 @@ int EwSeries(const int idx, const int pe, double &p[], double &r[])
    double e = 0.0;
    for(int s = n - 1; s >= 1; s--)
      {
-      const double hB = g_ewH[idx][s];
-      const double lB = g_ewL[idx][s];
-      const double cB = g_ewC[idx][s];
+      const double hB = g_ewH[idx][s - 1];   // [SUA ELLIOTT-08] g_ew*[idx][0] = nen DA DONG gan nhat (shift 1) -> diem s dung g_ew*[s - 1] (truoc day bo sot nen shift 1)
+      const double lB = g_ewL[idx][s - 1];
+      const double cB = g_ewC[idx][s - 1];
       if(!(hB > 0.0) || !(lB > 0.0) || !(cB > 0.0))
          return 0;
       const double v = AptWoodieLevelValue(0, hB, lB, cB);
