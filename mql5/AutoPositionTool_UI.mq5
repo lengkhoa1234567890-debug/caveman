@@ -125,15 +125,15 @@
 //
 //  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY DUOI bang TK GIA LAP HOM NAY (cung X, cung be rong; object prefix "EW_") | tinh lai moi 2 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
 //     NGUON  : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1"): chuoi EMA PP + RSI(Pe, Wilder) cua CHINH chuoi do (cung <RSI>/<dRSI> cua thang RV1). Chuoi dai toi da EW_PTS = 100 nen RV1 / khung (EwSeries()).
-//     [SUA ELLIOTT-02] Dong 2 cua bang ghi "EMA <Pe> | RSI <Pe>" dang dung = nut Pe cua UI: doi Pe thi bang doi theo (toi da 2 giay), RSI tren thang RV1 cung doi cung Pe nen luon khop.
-//     FORMAT : [SUA ELLIOTT-04] DAT o khoang trong phia DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (khong du cho -> cot thu 3); be rong theo hang dai nhat. 2 hang dau = tieu de + "EMA <Pe> | RSI <Pe>" (nut Pe cua UI);
+//     [SUA ELLIOTT-02] O PHAI cua hang tieu de ghi "EMA <Pe> | RSI <Pe> (nut Pe cua UI)" = Pe dang dung: doi Pe thi bang tinh lai theo (toi da 2 giay), RSI tren thang RV1 cung doi cung Pe nen khop (lech vai don vi do chuoi dai hon, xem EwSeries()).
+//     FORMAT : [SUA ELLIOTT-04] DAT o khoang trong phia DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (khong du cho -> cot thu 3); be rong theo hang dai nhat. 3 hang dau = (1) tieu de + "EMA <Pe> | RSI <Pe>", (2) GOI Y Pe + so khung co song theo tung Pe, (3) tieu de cot; roi MOI khung co song 1 hang;
 //              [SUA ELLIOTT-05] moi nhan chart chi hien toi da 63 ky tu -> bang 2 COT (object EW_ = cot trai, EX_ = cot phai, moi o <= 62 ky tu); moi khung co song ro rang = 1 HANG gom 2 o:
-//              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia phai giu / phai vuot, kem gia PP-RV1 cua diem s0..s5 / A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
+//              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia: ko thung / ko vuot = phai giu, vuot / thung = phai vuot; kem gia PP-RV1 cua diem s0, s1, s3, s4, s5 hoac A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
 //              (TANG = Elliott tang 5 song len + ABC xuong; GIAM = nguoc lai; buoc = 2->3 ... 5->A, A->B, B->C; hang vang = RSI chua khop het luat).
 //     [SUA ELLIOTT-06] GOI Y Pe: moi lan tinh, bang thu LAN LUOT 8 Pe cua UI (g_aptRsiPeVals[]; EMA = RSI = Pe), dem so khung co song ro rang o tung Pe, roi ghi dong "GOI Y: doi nut Pe sang <Pe> -> <n> khung co song" (xanh = Pe dang dung da tot nhat,
 //              vang = nen doi) + dong "Khung co song | Pe 9:n 14:n ..." ([ ] = Pe dang dung); doi Pe tot nhat -> Print trong tab Experts (+ Alert neu InpEwAlertPe). Bang chi tiet tung khung van tinh theo Pe DANG DUNG de khop RSI tren thang RV1;
 //              bang KHONG tu doi Pe: nguoi dung doi tren Pe UI.
-//     DO SONG: xem khoi chu thich dau EwZigZag(): ZigZag nhieu nguong -> thu tung diem bat dau -> luat gia Elliott + ti le dien hinh + luat RSI (bang "moc RSI" tung song) phai khop TOAN BO.
+//     DO SONG: xem khoi chu thich [SUA ELLIOTT-01] ngay truoc EW_MAXN (EwZigZag / EwLegOk / EwTypical / EwRsiChecks): ZigZag nhieu nguong -> thu tung diem bat dau -> luat gia Elliott + ti le dien hinh + luat RSI (bang "moc RSI" tung song) phai khop TOAN BO.
 //              Chi hien khung tu buoc 2->3 tro di; khung khong co mau hop le (hoac thieu nen M1: 1w / 1nm) -> khong hien. Elliott mang tinh CHU QUAN: bang chi la goi y, khong phai tin hieu vao lenh.
 //
 //  7) VACH CHAN LO LENH GIA LAP | object = SPM_SLOSS_B<id> / SPM_SLOSS_S<id> | ve boi DrawStopLossMarks() (goi tu UpdateAll())
@@ -17759,15 +17759,20 @@ void LvlSrcPanelDraw(const int x, const int yBottom, const int w)
 
 //==================================================================
 //  [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG (ve NGAY DUOI bang "TK GIA LAP HOM NAY", prefix object "EW_")
-//    NGUON : thang 19 muc RV1 -> muc PP (lvl 0) cua "nen RV1" = chuoi EMA PP (g_rvpvSer[], AptRvPivotEmaNow(useRv2 = false)); GIA = chuoi nay, RSI = RSI(Pe, Wilder) CUA CHINH chuoi nay
-//            (CUNG cach <RSI>/<dRSI> cua thang RV1, AptRvSerRsiTxt()). Moi khung tinh doc lap; khung thieu nen M1 (1w / 1nm) hoac < 20 diem -> bo qua.
+//    NGUON : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1") = chuoi EMA(Pe) cua PP tren cac nen RV1 DA DONG + nen dang chay; GIA = chuoi nay, RSI = RSI(Pe, Wilder) CUA CHINH chuoi nay
+//            (cung cach <RSI>/<dRSI> cua thang RV1, AptRvSerRsiTxt()). Chuoi nay do EwSeries() tu dung (toi da EW_PTS = 100 nen, dai hon g_rvpvSer[] 60 diem cua thang RV1) nen RSI co the lech vai don vi so voi thang.
+//            Moi khung tinh doc lap; khung thieu nen M1 (1w / 1nm), < 40 nen RV1, hoac chuoi ngan hon Pe + 12 diem -> bo qua (khong hien, khong bao ly do).
+//            Pe = nut Pe cua UI (EMA = RSI = Pe); EwBuild() con thu LAN LUOT ca 8 Pe de goi y Pe cho nhieu khung co song nhat, chi tiet tung khung van tinh theo Pe DANG DUNG.
 //    DO SONG: ZigZag tren chuoi PP (nguong dao chieu = 3% / 4.5% / 6% / 9% / 13% / 20% bien do cua cua so, thu lan luot) -> cac dinh / day xen ke, diem cuoi = cuc tri dang chay.
-//            Thu tung diem bat dau s (toi da 9 diem cuoi): bat dau tu DAY = Elliott TANG, tu DINH = Elliott GIAM (lat dau gia de dung 1 bo luat).
-//            Luat gia: song 2 khong thung diem bat dau; song 3 vuot song 1 va khong la song ngan nhat trong 1 / 3 / 5; song 4 khong chong vao song 1; song 5 vuot song 3;
-//            A di nguoc; B khong vuot song 5; C thung A.   Luat RSI (bang "moc RSI" cua nguoi dung; GIAM = lat RSI thanh 100 - RSI): song 1 >= 55, song 2 <= 55 va < song 1,
-//            song 3 >= 65 va > song 1, song 4 >= 45 va < song 3, song 5 < song 3 (phan ky), A <= 50, B < song 5, C <= 40. Can khop >= 75% so luat kiem duoc.
-//            Chi hien khung co: cau truc hop le TOI diem cuc tri cuoi + RSI khop + cau truc chiem >= 45% bien do cua so + cuc tri cuoi cach nay <= 12 diem.
-//    LUU Y : Elliott mang tinh CHU QUAN; day la cach dem THEO LUAT tren chuoi PP-RV1 (khong dem dang phuc tap WXY / tam giac). Nguong RSI la nguong THAM KHAO ("thuong"), khong phai luat cung.
+//            Thu tung diem bat dau s (toi da 9 diem cuoi): bat dau tu DAY = Elliott TANG, tu DINH = Elliott GIAM (lat dau gia de dung 1 bo luat). Chon cach dem co NHIEU song nhat con hop le (score).
+//            Luat gia (EwLegOk): song 2 khong thung diem bat dau; song 3 vuot dinh song 1 va khong la song ngan nhat trong 1 / 3 / 5; song 4 khong chong vao song 1; song 5 vuot dinh song 3;
+//            A di nguoc; B khong vuot dinh song 5; C thung day A. Song cuoi dang chay chua dat muc tieu thi chi can khong pha gioi han.
+//            Ti le dien hinh (EwTypical): song 1 >= 8% bien do cua so; song 2 hoi 12-98% song 1; song 3 >= 0.9 song 1 (rieng buoc 2->3: >= 1.3 song 1 va RSI >= 70); song 4 hoi 6-70% song 3;
+//            song 5 >= 30% song 1; B hoi 10-100% song A.
+//            Luat RSI (bang "moc RSI" cua nguoi dung; GIAM = lat RSI thanh 100 - RSI): song 1 >= 55, song 2 <= 55 va < song 1, song 3 >= 65 va > song 1, song 4 >= 45 va < song 3,
+//            song 5 < song 3 (phan ky), A <= 50, B < song 5, C <= 40. TAT CA luat kiem duoc phai khop (pass == chk); RSI cua song cuoi chua dat muc tieu thi khong kiem.
+//            Chi hien khung co: cau truc hop le TOI diem cuc tri cuoi + ti le dien hinh + RSI khop + cau truc chiem >= 45% bien do cua so (buoc 0->3: >= 60%, diem 0 cach cuc tri cua so <= 10% bien do) + cuc tri cuoi cach nay <= 12 diem.
+//            Buoc 0->1 va 1->2 khong duoc bao (qua it song de phan biet voi nhieu; EW_MINLEG = 3).
 //==================================================================
 #define EW_MAXN    128
 #define EW_MAXLEG  8
@@ -17776,14 +17781,14 @@ void LvlSrcPanelDraw(const int x, const int yBottom, const int w)
 
 struct SEwRes
   {
-   bool   ok;
+   bool   ok;                    // true = tim thay mau song ro rang
    int    dir;                   // +1 = Elliott TANG (5 song len + ABC xuong), -1 = Elliott GIAM
    int    wave;                  // so song DA CO diem: 1..5 = song 1..5, 6 = A, 7 = B, 8 = C (song cuoi = song DANG CHAY / vua xong)
    double px[EW_MAXLEG + 1];     // gia THAT (PP-RV1) cua diem 0..wave
    double rs[EW_MAXLEG + 1];     // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
    int    chk;                   // so luat RSI da kiem
    int    pass;                  // so luat RSI khop
-   int    score;
+   int    score;                 // diem xep hang cach dem: wave * 10000 + ti le luat RSI khop (chon cach dem tot nhat giua cac diem bat dau / nguong ZigZag)
    double rsiNow;                // RSI hien tai cua chuoi PP-RV1
   };
 
@@ -17882,8 +17887,8 @@ bool EwTargetMet(const double &q[], const int legs)
    return true;
   }
 
-//--- Ti le "DIEN HINH" (huong dan Elliott, khong phai luat cung): song 2 hoi 30-95% song 1; song 3 >= song 1 (khi da vuot dinh song 1); song 4 hoi 15-65% song 3;
-//    song 5 >= 30% song 1; B hoi 10-100% song A. Song cuoi dang chay chua dat muc tieu -> khong xet ti le cua no. range = bien do cua so.
+//--- Ti le "DIEN HINH" (huong dan Elliott, khong phai luat cung): song 1 >= 8% range; song 2 hoi 12-98% song 1; song 3 >= 0.9 song 1 (khi da vuot dinh song 1 hoac song 4 tro di);
+//    song 4 hoi 6-70% song 3; song 5 >= 30% song 1; B hoi 10-100% song A. Song cuoi dang chay chua dat muc tieu -> khong xet ti le cua no. range = bien do cua so.
 bool EwTypical(const double &q[], const int legs, const double range)
   {
    const double L1 = q[1] - q[0];
@@ -18282,7 +18287,7 @@ string EwTrim(const string s, const int maxLen)
   }
 
 //--- Dung bang 2 COT (moi nhan OBJ_LABEL chi hien toi da 63 ky tu -> 1 hang cua moi khung tach thanh 2 o: o TRAI g_ew*[] va o PHAI g_ex*[], moi o <= 62 ky tu):
-//    hang 0 = tieu de; hang 1 = tieu de cot; roi MOI KHUNG CO SONG RO RANG 1 HANG:
+//    hang 0 = tieu de + EMA / RSI Pe; hang 1 = GOI Y Pe + so khung theo tung Pe; hang 2 = tieu de cot; roi MOI KHUNG CO SONG RO RANG 1 HANG (tinh theo Pe DANG DUNG):
 //    TRAI : "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia>"      PHAI : "RSI: <moc RSI> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
 string g_exRows[SPM_ST_MAXROWS];
 color  g_exCols[SPM_ST_MAXROWS];
@@ -18483,7 +18488,7 @@ void SpmStatsDraw()
    // bang nut BAT / TAT thang 19 muc SAT DUOI bang TK THAT (bang RT_ cao g_rtRowsUsed * 13 + 6 px, xem StPaint())
    LvlSrcPanelDraw(x2, y0 + g_rtRowsUsed * 13 + 6, w);
 
-   // [SUA ELLIOTT-01] bang SONG ELLIOTT 5 + ABC, tinh lai moi 5 giay.
+   // [SUA ELLIOTT-01] bang SONG ELLIOTT 5 + ABC, tinh lai moi 2 giay (EwBuild(): quet 8 Pe x 14 khung; ve lai moi lan SpmStatsDraw() goi).
    //   [SUA ELLIOTT-04] DAT O KHOANG TRONG PHIA DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (cung X voi bang GIA LAP), be rong theo hang dai nhat -> MOI KHUNG 1 HANG DAI, de doc.
    //   [SUA ELLIOTT-03] Khong du chieu cao phia duoi (vuot chieu cao chart) -> chuyen sang COT THU 3 (ben canh bang TK THAT) tai Y cua 2 bang tren; van khong du -> day bang sat day chart.
    if(InpShowElliottTable)
