@@ -125,6 +125,7 @@
 //
 //  6b) [SUA ELLIOTT-01] BANG SONG ELLIOTT 5 + ABC THEO TUNG KHUNG | ve NGAY DUOI bang TK GIA LAP HOM NAY (cung X, cung be rong; object prefix "EW_") | tinh lai moi 5 giay boi EwBuild() (goi tu SpmStatsDraw()) | input InpShowElliottTable
 //     NGUON  : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1"): chuoi EMA PP + RSI(Pe, Wilder) cua CHINH chuoi do (cung <RSI>/<dRSI> cua thang RV1). Chuoi dai toi da EW_PTS = 100 nen RV1 / khung (EwSeries()).
+//     [SUA ELLIOTT-02] Dong 2 cua bang ghi "EMA <Pe> | RSI <Pe>" dang dung = nut Pe cua UI: doi Pe thi bang doi theo (toi da 5 giay), RSI tren thang RV1 cung doi cung Pe nen luon khop.
 //     FORMAT : moi khung co song ro rang = 4 hang: "<khung> <TANG|GIAM> <buoc> <y nghia>" (TANG = Elliott tang 5 song len + ABC xuong; GIAM = Elliott giam, nguoc lai; buoc = 2->3 ... 5->A, A->B, B->C)
 //              / "Gia: <moc gia phai giu hoac phai vuot, kem gia PP-RV1 cua diem s0..s5 / A>" / "RSI: <moc RSI thuong gap cua buoc do>" / "RSI nay <x> | <RSI tai cac moc gan nhat>" (vang = RSI chua khop het luat).
 //     DO SONG: xem khoi chu thich dau EwZigZag(): ZigZag nhieu nguong -> thu tung diem bat dau -> luat gia Elliott + ti le dien hinh + luat RSI (bang "moc RSI" tung song) phai khop TOAN BO.
@@ -18444,8 +18445,12 @@ void EwBuild()
       g_ewCols[i] = cTxt;
      }
    int row = 0;
-   g_ewRows[row] = "SONG ELLIOTT 5+ABC (PP RV1, RSI " + IntegerToString(APT_S1_RSI_PERIOD) + ")";
+   g_ewRows[row] = "SONG ELLIOTT 5+ABC (PP RV1)";
    g_ewCols[row] = clrWhite;
+   row++;
+   // [SUA ELLIOTT-02] chu ky EMA / RSI dang dung = nut Pe cua UI (APT_S1_EMA_PERIOD = APT_S1_RSI_PERIOD): bang nay va RSI tren thang RV1 chi KHOP khi cung Pe
+   g_ewRows[row] = "EMA " + IntegerToString(AptPivotEmaPeriod()) + " | RSI " + IntegerToString(APT_S1_RSI_PERIOD) + " (nut Pe cua UI)";
+   g_ewCols[row] = clrAqua;
    row++;
    g_ewRows[row] = "s0 xuat phat | sN = cuoi song N";
    row++;
