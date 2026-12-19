@@ -127,7 +127,8 @@
 //     NGUON  : muc PP (lvl 0) cua thang 19 muc RV1 ("nen RV1"): chuoi EMA PP + RSI(Pe, Wilder) cua CHINH chuoi do (cung <RSI>/<dRSI> cua thang RV1). Chuoi dai toi da EW_PTS = 100 nen RV1 / khung (EwSeries()).
 //     [SUA ELLIOTT-02] Dong 2 cua bang ghi "EMA <Pe> | RSI <Pe>" dang dung = nut Pe cua UI: doi Pe thi bang doi theo (toi da 5 giay), RSI tren thang RV1 cung doi cung Pe nen luon khop.
 //     FORMAT : [SUA ELLIOTT-04] DAT o khoang trong phia DUOI cum bang GIA LAP / TK THAT / nut Pv-Ts-RV1 / Snd Mk (khong du cho -> cot thu 3); be rong theo hang dai nhat. 2 hang dau = tieu de + "EMA <Pe> | RSI <Pe>" (nut Pe cua UI);
-//              moi khung co song ro rang = 1 HANG: "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia: <moc gia phai giu / phai vuot, kem gia PP-RV1 cua diem s0..s5 / A> | RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
+//              [SUA ELLIOTT-05] moi nhan chart chi hien toi da 63 ky tu -> bang 2 COT (object EW_ = cot trai, EX_ = cot phai, moi o <= 62 ky tu); moi khung co song ro rang = 1 HANG gom 2 o:
+//              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia phai giu / phai vuot, kem gia PP-RV1 cua diem s0..s5 / A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
 //              (TANG = Elliott tang 5 song len + ABC xuong; GIAM = nguoc lai; buoc = 2->3 ... 5->A, A->B, B->C; hang vang = RSI chua khop het luat).
 //     DO SONG: xem khoi chu thich dau EwZigZag(): ZigZag nhieu nguong -> thu tung diem bat dau -> luat gia Elliott + ti le dien hinh + luat RSI (bang "moc RSI" tung song) phai khop TOAN BO.
 //              Chi hien khung tu buoc 2->3 tro di; khung khong co mau hop le (hoac thieu nen M1: 1w / 1nm) -> khong hien. Elliott mang tinh CHU QUAN: bang chi la goi y, khong phai tin hieu vao lenh.
@@ -17712,8 +17713,8 @@ void DrawIchiCloudLabels()
 void SpmStatsDelete()
   {
    ObjectsDeleteAll(0, g_btnLvlSrcPrefix, -1, OBJ_BUTTON);   // bang nut BAT / TAT thang 19 muc di cung bang TK THAT
-   string pf[3] = {"ST_", "RT_", "EW_"};   // [SUA ELLIOTT-01] them bang song Elliott
-   for(int p = 0; p < 3; p++)
+   string pf[4] = {"ST_", "RT_", "EW_", "EX_"};   // [SUA ELLIOTT-01] them bang song Elliott (2 cot EW_ / EX_)
+   for(int p = 0; p < 4; p++)
      {
       ObjectDelete(0, SPM_PFX + pf[p] + "BG");
       for(int i = 0; i < SPM_ST_MAXROWS; i++)
@@ -18235,13 +18236,13 @@ string EwPriceRule(const int dir, const int wave, const double &px[], const int 
      {
       case 1:
       case 2: return up ? ("ko thung day s0 "   + DoubleToString(px[0], digits)) : ("ko vuot dinh s0 "  + DoubleToString(px[0], digits));
-      case 3: return up ? ("phai vuot dinh s1 " + DoubleToString(px[1], digits)) : ("phai thung day s1 " + DoubleToString(px[1], digits));
+      case 3: return up ? ("vuot dinh s1 " + DoubleToString(px[1], digits)) : ("thung day s1 " + DoubleToString(px[1], digits));
       case 4: return up ? ("ko thung dinh s1 "  + DoubleToString(px[1], digits)) : ("ko vuot day s1 "   + DoubleToString(px[1], digits));
-      case 5: return up ? ("phai vuot dinh s3 " + DoubleToString(px[3], digits)) : ("phai thung day s3 " + DoubleToString(px[3], digits));
-      case 6: return up ? ("phai thung day s4 " + DoubleToString(px[4], digits)) : ("phai vuot dinh s4 " + DoubleToString(px[4], digits));
+      case 5: return up ? ("vuot dinh s3 " + DoubleToString(px[3], digits)) : ("thung day s3 " + DoubleToString(px[3], digits));
+      case 6: return up ? ("thung day s4 " + DoubleToString(px[4], digits)) : ("vuot dinh s4 " + DoubleToString(px[4], digits));
       case 7: return up ? ("ko vuot dinh s5 "   + DoubleToString(px[5], digits)) : ("ko thung day s5 "   + DoubleToString(px[5], digits));
      }
-   return up ? ("phai thung day A " + DoubleToString(px[6], digits)) : ("phai vuot dinh A " + DoubleToString(px[6], digits));
+   return up ? ("thung day A " + DoubleToString(px[6], digits)) : ("vuot dinh A " + DoubleToString(px[6], digits));
   }
 
 //--- Moc RSI "thuong" cua buoc hien tai.
@@ -18436,25 +18437,37 @@ string EwTrim(const string s, const int maxLen)
    return (StringLen(s) > maxLen) ? StringSubstr(s, 0, maxLen) : s;
   }
 
-//--- Dung bang: 2 hang dau (tieu de; "EMA <Pe> | RSI <Pe>"), roi MOI KHUNG CO SONG RO RANG 1 HANG DAI:
-//    "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia: <moc gia> | RSI: <moc RSI> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"  ([SUA ELLIOTT-04] truoc day 4 hang / khung)
-int g_ewMaxLen = 0;   // so ky tu cua hang dai nhat (SpmStatsDraw() tinh be rong bang)
+//--- Dung bang 2 COT (moi nhan OBJ_LABEL chi hien toi da 63 ky tu -> 1 hang cua moi khung tach thanh 2 o: o TRAI g_ew*[] va o PHAI g_ex*[], moi o <= 62 ky tu):
+//    hang 0 = tieu de; hang 1 = tieu de cot; roi MOI KHUNG CO SONG RO RANG 1 HANG:
+//    TRAI : "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia>"      PHAI : "RSI: <moc RSI> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
+string g_exRows[SPM_ST_MAXROWS];
+color  g_exCols[SPM_ST_MAXROWS];
+string g_exTxt [SPM_ST_MAXROWS];
+color  g_exClr [SPM_ST_MAXROWS];
+int g_ewMaxLenL = 0;   // so ky tu cua o dai nhat cot trai / cot phai (SpmStatsDraw() tinh be rong tung cot)
+int g_ewMaxLenR = 0;
 
 void EwBuild()
   {
-   const color cTxt = C'200,200,200', cUp = C'80,220,120', cDn = C'255,110,110', cMid = C'240,200,90';
+   const color cTxt = C'200,200,200', cUp = C'80,220,120', cDn = C'255,110,110', cMid = C'240,200,90', cHd = C'150,150,150';
    for(int i = 0; i < SPM_ST_MAXROWS; i++)
      {
       g_ewRows[i] = "";
       g_ewCols[i] = cTxt;
+      g_exRows[i] = "";
+      g_exCols[i] = cTxt;
      }
    int row = 0;
    g_ewRows[row] = "SONG ELLIOTT 5+ABC (PP RV1)";
    g_ewCols[row] = clrWhite;
-   row++;
    // [SUA ELLIOTT-02] chu ky EMA / RSI dang dung = nut Pe cua UI (APT_S1_EMA_PERIOD = APT_S1_RSI_PERIOD): bang nay va RSI tren thang RV1 chi KHOP khi cung Pe
-   g_ewRows[row] = "EMA " + IntegerToString(AptPivotEmaPeriod()) + " | RSI " + IntegerToString(APT_S1_RSI_PERIOD) + " (nut Pe cua UI) | s0 = xuat phat, sN = cuoi song N";
-   g_ewCols[row] = clrAqua;
+   g_exRows[row] = "EMA " + IntegerToString(AptPivotEmaPeriod()) + " | RSI " + IntegerToString(APT_S1_RSI_PERIOD) + " (nut Pe cua UI) | s0 = xuat phat, sN = cuoi song N";
+   g_exCols[row] = clrAqua;
+   row++;
+   g_ewRows[row] = "Khung Buoc Y nghia | Gia (vuot = phai vuot, ko = khong duoc)";
+   g_ewCols[row] = cHd;
+   g_exRows[row] = "Moc RSI thuong gap | RSI hien tai (RSI tai cac moc gan nhat)";
+   g_exCols[row] = cHd;
    row++;
 
    int found = 0;
@@ -18472,36 +18485,45 @@ void EwBuild()
       found++;
       const bool up = (res.dir > 0);
       const int  w  = res.wave;
-      string t = g_tfLabel[i] + " " + (up ? "TANG " : "GIAM ") + EwStepName(w) + " " + EwMeaning(res.dir, w)
-               + " | Gia: " + EwPriceRule(res.dir, w, res.px, _Digits)
-               + " | RSI: " + EwRsiRule(res.dir, w)
-               + " | nay " + IntegerToString((int)MathRound(res.rsiNow)) + " (";
+      g_ewRows[row] = EwTrim(g_tfLabel[i] + " " + (up ? "TANG " : "GIAM ") + EwStepName(w) + " " + EwMeaning(res.dir, w)
+                           + " | Gia " + EwPriceRule(res.dir, w, res.px, _Digits), 62);
+      string t = "RSI: " + EwRsiRule(res.dir, w) + " | nay " + IntegerToString((int)MathRound(res.rsiNow)) + " (";
       const int q0 = MathMax(1, w - 2);
       for(int q = q0; q <= w; q++)
          if(res.rs[q] >= 0.0)
             t += ((q > q0) ? " " : "") + EwPtName(q) + " " + IntegerToString((int)MathRound(res.rs[q]));
       t += ")";
-      g_ewRows[row] = EwTrim(t, 170);
-      g_ewCols[row] = (res.pass == res.chk) ? (up ? cUp : cDn) : cMid;   // vang = RSI chua khop het luat
+      g_exRows[row] = EwTrim(t, 62);
+      const color cRow = (res.pass == res.chk) ? (up ? cUp : cDn) : cMid;   // vang = RSI chua khop het luat
+      g_ewCols[row] = cRow;
+      g_exCols[row] = cRow;
       row++;
      }
-   if(found == 0)
+   if(found == 0 && row < SPM_ST_MAXROWS)
      {
       g_ewRows[row] = "Chua khung nao co song ro rang";
       row++;
      }
    g_ewRowsUsed = row;
-   g_ewMaxLen = 0;
+   g_ewMaxLenL = 0;
+   g_ewMaxLenR = 0;
    for(int i = 0; i < row; i++)
-      g_ewMaxLen = MathMax(g_ewMaxLen, StringLen(g_ewRows[i]));
+     {
+      g_ewMaxLenL = MathMax(g_ewMaxLenL, StringLen(g_ewRows[i]));
+      g_ewMaxLenR = MathMax(g_ewMaxLenR, StringLen(g_exRows[i]));
+     }
   }
 
 void EwDeleteObjs()
   {
    const string pfx = SPM_PFX;
    ObjectDelete(0, pfx + "EW_BG");
+   ObjectDelete(0, pfx + "EX_BG");
    for(int i = 0; i < SPM_ST_MAXROWS; i++)
+     {
       ObjectDelete(0, pfx + "EW_" + IntegerToString(i));
+      ObjectDelete(0, pfx + "EX_" + IntegerToString(i));
+     }
   }
 
 void SpmStatsDraw()
@@ -18567,12 +18589,20 @@ void SpmStatsDraw()
          if(ewY + ewH > (int)chH)
             ewY = MathMax(0, (int)chH - ewH);
         }
-      int ewW = g_ewMaxLen * 11 / 2 + 14;   // ~5.5 px / ky tu (Arial 8)
-      if(chW > 0 && ewX + ewW > (int)chW - 4)
-         ewW = MathMax(w, (int)chW - ewX - 4);
-      StPaint("EW_", ewX, ewY, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed, ewW);
+      int wA = g_ewMaxLenL * 11 / 2 + 14;   // ~5.5 px / ky tu (Arial 8), cot TRAI
+      int wB = g_ewMaxLenR * 11 / 2 + 14;   // cot PHAI
+      const int room = (int)chW - ewX - 4;
+      if(chW > 0 && wA + wB > room && room > 2 * w)   // chart hep -> thu nho 2 cot theo ti le
+        {
+         wA = room * wA / (wA + wB);
+         wB = room - wA;
+        }
+      const int xA = right ? ewX + wB : ewX;   // goc phai: khoang cach tinh tu mep PHAI -> cot trai nam xa mep hon
+      const int xB = right ? ewX : ewX + wA;
+      StPaint("EW_", xA, ewY, g_ewRows, g_ewCols, g_ewTxt, g_ewClr, g_ewRowsUsed, wA);
+      StPaint("EX_", xB, ewY, g_exRows, g_exCols, g_exTxt, g_exClr, g_ewRowsUsed, wB);
       static string s_ewLog = "";
-      const string ewLogNow = ewWhere + " x=" + IntegerToString(ewX) + " y=" + IntegerToString(ewY) + " rong=" + IntegerToString(ewW) + " hang=" + IntegerToString(g_ewRowsUsed) + " chart cao=" + IntegerToString((int)chH);
+      const string ewLogNow = ewWhere + " x=" + IntegerToString(ewX) + " y=" + IntegerToString(ewY) + " rong=" + IntegerToString(wA) + "+" + IntegerToString(wB) + " hang=" + IntegerToString(g_ewRowsUsed) + " chart cao=" + IntegerToString((int)chH);
       if(ewLogNow != s_ewLog)
         {
          s_ewLog = ewLogNow;
