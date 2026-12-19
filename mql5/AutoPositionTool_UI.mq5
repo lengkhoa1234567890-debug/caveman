@@ -130,6 +130,9 @@
 //              [SUA ELLIOTT-05] moi nhan chart chi hien toi da 63 ky tu -> bang 2 COT (object EW_ = cot trai, EX_ = cot phai, moi o <= 62 ky tu); moi khung co song ro rang = 1 HANG gom 2 o:
 //              TRAI "<khung> <TANG|GIAM> <buoc> <y nghia> | Gia <moc gia phai giu / phai vuot, kem gia PP-RV1 cua diem s0..s5 / A>" | PHAI "RSI: <moc RSI thuong gap cua buoc do> | nay <RSI hien tai> (<RSI tai cac moc gan nhat>)"
 //              (TANG = Elliott tang 5 song len + ABC xuong; GIAM = nguoc lai; buoc = 2->3 ... 5->A, A->B, B->C; hang vang = RSI chua khop het luat).
+//     [SUA ELLIOTT-06] GOI Y Pe: moi lan tinh, bang thu LAN LUOT 8 Pe cua UI (g_aptRsiPeVals[]; EMA = RSI = Pe), dem so khung co song ro rang o tung Pe, roi ghi dong "GOI Y: doi nut Pe sang <Pe> -> <n> khung co song" (xanh = Pe dang dung da tot nhat,
+//              vang = nen doi) + dong "Khung co song | Pe 9:n 14:n ..." ([ ] = Pe dang dung); doi Pe tot nhat -> Print trong tab Experts (+ Alert neu InpEwAlertPe). Bang chi tiet tung khung van tinh theo Pe DANG DUNG de khop RSI tren thang RV1;
+//              bang KHONG tu doi Pe: nguoi dung doi tren Pe UI.
 //     DO SONG: xem khoi chu thich dau EwZigZag(): ZigZag nhieu nguong -> thu tung diem bat dau -> luat gia Elliott + ti le dien hinh + luat RSI (bang "moc RSI" tung song) phai khop TOAN BO.
 //              Chi hien khung tu buoc 2->3 tro di; khung khong co mau hop le (hoac thieu nen M1: 1w / 1nm) -> khong hien. Elliott mang tinh CHU QUAN: bang chi la goi y, khong phai tin hieu vao lenh.
 //
@@ -18275,6 +18278,7 @@ string EwPtName(const int i)
 #define EW_PTS     100       // so nen RV1 DA DONG toi da / khung
 #define EW_M1CAP   100000    // tran so nen M1 cho 1 khung (khung lon -> it diem hon; khung < 40 diem bi bo qua, vd 1w / 1nm)
 input group             "=== 12. BANG SONG ELLIOTT (duoi bang TK GIA LAP HOM NAY) ==="
+input bool              InpEwAlertPe        = false;  // [SUA ELLIOTT-06] Alert (hop thoai) khi Pe tot nhat doi (them dong goi y tren bang + dong Print trong tab Experts luon co)
 input bool              InpShowElliottTable = true;   // [SUA ELLIOTT-01] Hien bang song Elliott 5 + ABC theo tung khung (PP RV1 + RSI), ngay duoi bang TK GIA LAP HOM NAY
 
 double   g_ewH   [14][EW_PTS];
@@ -18302,7 +18306,7 @@ bool EwBars(const ENUM_TIMEFRAMES tf, const int idx, const int pts)
       return false;
    if(g_ewT0[idx] == t0 && g_ewPtsU[idx] == pts)
      {
-      if(g_ewN[idx] > APT_S1_RSI_PERIOD + 2)
+      if(g_ewN[idx] > 12)
          return true;
       if((uint)(GetTickCount() - g_ewFail[idx]) < 30000)
          return false;
@@ -18378,24 +18382,24 @@ bool EwBars(const ENUM_TIMEFRAMES tf, const int idx, const int pts)
       n++;
      }
    g_ewN[idx] = n;
-   return (n > APT_S1_RSI_PERIOD + 2);
+   return (n > 12);
   }
 
 //--- p[] / r[] = chuoi EMA PP (muc 0 thang RV1) va RSI(Pe, Wilder) cua CHINH chuoi do, theo thu tu THOI GIAN (0 = cu nhat); tra so diem (0 = that bai / thieu du lieu).
 //    Diem s >= 1 dung nen RV DA DONG shift s + 1 (g_ewH/L/C[idx][s]), diem s = 0 dung nen RV DANG CHAY (AptRvPivotRunBar()), seed tai diem CU NHAT - nhu AptRvPivotEmaNow().
-int EwSeries(const int idx, double &p[], double &r[])
+int EwSeries(const int idx, const int pe, double &p[], double &r[])
   {
    const ENUM_TIMEFRAMES tf = g_tfList[idx];
    const int pts = EwPtsFor(tf);
    if(pts < 40 || !EwBars(tf, idx, pts))
       return 0;
    const int n = g_ewN[idx];
-   if(n < APT_S1_RSI_PERIOD + 12 || n > EW_MAXN)
+   if(n < pe + 12 || n > EW_MAXN)
       return 0;
    double h0 = 0.0, l0 = 0.0, c0 = 0.0;
    if(!AptRvPivotRunBar(tf, h0, l0, c0) || !(h0 > 0.0) || !(l0 > 0.0) || !(c0 > 0.0))
       return 0;
-   const double aEma = 2.0 / (MathMax(1, AptPivotEmaPeriod()) + 1.0);
+   const double aEma = 2.0 / (MathMax(1, pe) + 1.0);   // [SUA ELLIOTT-06] pe = chu ky EMA = chu ky RSI (thu lan luot cac Pe cua UI)
    double ser[];
    ArrayResize(ser, n);
    double e = 0.0;
@@ -18414,7 +18418,7 @@ int EwSeries(const int idx, double &p[], double &r[])
    if(!(ser[0] > 0.0))
       return 0;
    double rs[];
-   AptCalcRSI(ser, n, APT_S1_RSI_PERIOD, rs);
+   AptCalcRSI(ser, n, pe, rs);
    ArrayResize(p, n);
    ArrayResize(r, n);
    for(int k = 0; k < n; k++)
@@ -18457,6 +18461,39 @@ void EwBuild()
       g_exRows[i] = "";
       g_exCols[i] = cTxt;
      }
+
+   // [SUA ELLIOTT-06] (1) thu LAN LUOT tung Pe cua UI (g_aptRsiPeVals[]: EMA = RSI = Pe): dem so khung co song ro rang (+ tong buoc song de phan biet khi hoa)
+   int cnt[APT_RSI_PE_COUNT];
+   int scr[APT_RSI_PE_COUNT];
+   int cur = -1;
+   for(int k = 0; k < APT_RSI_PE_COUNT; k++)
+     {
+      cnt[k] = 0;
+      scr[k] = 0;
+      const int peK = g_aptRsiPeVals[k];
+      if(peK == APT_S1_RSI_PERIOD)
+         cur = k;
+      for(int i = 0; i < 14; i++)
+        {
+         double pk[], rk[];
+         const int nk = EwSeries(i, peK, pk, rk);
+         if(nk < 1)
+            continue;
+         SEwRes rr;
+         if(EwAnalyze(pk, rk, nk, peK, rr))
+           {
+            cnt[k]++;
+            scr[k] += rr.wave;
+           }
+        }
+     }
+   int best = 0;
+   for(int k = 1; k < APT_RSI_PE_COUNT; k++)
+      if(cnt[k] * 100 + scr[k] > cnt[best] * 100 + scr[best])
+         best = k;
+   if(cur >= 0 && cnt[cur] * 100 + scr[cur] >= cnt[best] * 100 + scr[best])
+      best = cur;                                    // hoa -> giu Pe hien tai
+
    int row = 0;
    g_ewRows[row] = "SONG ELLIOTT 5+ABC (PP RV1)";
    g_ewCols[row] = clrWhite;
@@ -18464,21 +18501,66 @@ void EwBuild()
    g_exRows[row] = "EMA " + IntegerToString(AptPivotEmaPeriod()) + " | RSI " + IntegerToString(APT_S1_RSI_PERIOD) + " (nut Pe cua UI) | s0 = xuat phat, sN = cuoi song N";
    g_exCols[row] = clrAqua;
    row++;
+
+   // dong goi y Pe + so khung co song theo tung Pe ([ ] = Pe dang dung)
+   const int bestPe = g_aptRsiPeVals[best];
+   const int curCnt = (cur >= 0) ? cnt[cur] : 0;
+   if(cnt[best] == 0)
+     {
+      g_ewRows[row] = "Khong Pe nao co khung co song ro rang";
+      g_ewCols[row] = cHd;
+     }
+   else if(bestPe == APT_S1_RSI_PERIOD)
+     {
+      g_ewRows[row] = EwTrim("Pe " + IntegerToString(bestPe) + " (dang dung) la tot nhat: " + IntegerToString(cnt[best]) + " khung co song", 62);
+      g_ewCols[row] = cUp;
+     }
+   else
+     {
+      g_ewRows[row] = EwTrim("GOI Y: doi nut Pe sang " + IntegerToString(bestPe) + " -> " + IntegerToString(cnt[best]) + " khung co song (Pe " + IntegerToString(APT_S1_RSI_PERIOD) + ": " + IntegerToString(curCnt) + ")", 62);
+      g_ewCols[row] = cMid;
+     }
+   string pt = "Khung co song | Pe";
+   for(int k = 0; k < APT_RSI_PE_COUNT; k++)
+     {
+      const string it = IntegerToString(g_aptRsiPeVals[k]) + ":" + IntegerToString(cnt[k]);
+      pt += " " + ((k == cur) ? "[" + it + "]" : it);
+     }
+   g_exRows[row] = EwTrim(pt, 62);
+   g_exCols[row] = clrAqua;
+   row++;
+
+   // thong bao khi Pe tot nhat DOI sang Pe khac Pe dang dung (Experts luon in; Alert tuy input)
+   static int s_ewBest = -2;
+   if(best != s_ewBest)
+     {
+      s_ewBest = best;
+      if(bestPe != APT_S1_RSI_PERIOD && cnt[best] > curCnt)
+        {
+         const string msg = "[EW] Goi y: doi nut Pe sang " + IntegerToString(bestPe) + " -> " + IntegerToString(cnt[best]) + " khung co song ro rang (Pe " + IntegerToString(APT_S1_RSI_PERIOD) + ": " + IntegerToString(curCnt) + " khung)";
+         Print(msg);
+         if(InpEwAlertPe)
+            Alert(msg);
+        }
+     }
+
    g_ewRows[row] = "Khung Buoc Y nghia | Gia (vuot = phai vuot, ko = khong duoc)";
    g_ewCols[row] = cHd;
    g_exRows[row] = "Moc RSI thuong gap | RSI hien tai (RSI tai cac moc gan nhat)";
    g_exCols[row] = cHd;
    row++;
 
+   // (2) chi tiet cac khung co song theo Pe DANG DUNG (de khop RSI tren thang RV1)
+   const int pe0 = APT_S1_RSI_PERIOD;
    int found = 0;
    for(int i = 0; i < 14; i++)
      {
       double p[], r[];
-      const int n = EwSeries(i, p, r);
+      const int n = EwSeries(i, pe0, p, r);
       if(n < 1)
          continue;
       SEwRes res;
-      if(!EwAnalyze(p, r, n, APT_S1_RSI_PERIOD, res))
+      if(!EwAnalyze(p, r, n, pe0, res))
          continue;
       if(row >= SPM_ST_MAXROWS)
          break;
@@ -18501,7 +18583,7 @@ void EwBuild()
      }
    if(found == 0 && row < SPM_ST_MAXROWS)
      {
-      g_ewRows[row] = "Chua khung nao co song ro rang";
+      g_ewRows[row] = "Chua khung nao co song ro rang (Pe dang dung)";
       row++;
      }
    g_ewRowsUsed = row;
