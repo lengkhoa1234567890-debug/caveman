@@ -44,8 +44,6 @@
 //     <kj>      = (RV1 - Tenkan-sen) / spread, SO NGUYEN, RV1 = RV1 hien tai cua khung (g_rv1ValCache[]), Tenkan-sen = IchiTenkanNow() (cung gia dat nhan Ts); thieu -> "-" [SUA PVLBL-KJ-04]. (Thang Ts / tooltip van dung AptKjDiffTxt() = % cua Kijun-sen.) Cuc tri <kj max> chi hien tren thang Ts (xem muc 3c).
 //     [SUA RV1ICE-01] [SUA RV1ICE-02] NHAN RV1 gio ghi [ <N><↑/↓>] <Ade>*<BO> <ice>%/<kj> <ORV2> ([SUA RV1BO-01] [SUA RV1ORD-01] thu tu: <ice>% truoc <Ade>/<kj>/<BO>; <BO> = (O+C)/2[0] - (O+C)/2[1]; <ice> = round((RV1 - S9) / (R9 - S9) * 100) + "%" (am: ice-100 nhu <ice2>, AptIce2Disp)); <BO> cu (((O+C)/2 - RV1) / spread) chi con cho tooltip <BO>$ thang 19 muc.
 //     <Ade>/<kj>/<BO> (NHAN RV1, ngay sau <TF>[*], ngan cach "/"; [SUA PVLBL-MOVE-01] khong con tren nhan Pivot) = <BO> = ((O+C)/2 - RV1) / spread, (O+C)/2 = (Open + Close) / 2 nen DANG CHAY cua khung (AptPvIceRefPx()), RV1 = RV1 hien tai cua khung (g_rv1ValCache[]), so nguyen (g_midBoIntStr[]); <Ade> = (RV1 - EMA Pivot hien tai) / spread, RV1 = RV1 hien tai cua khung (g_rv1ValCache[]), so nguyen; thieu -> "-". [SUA PVLBL-ADE-03]
-//     [<UpA>/<DnA>] [SUA UPA-11] KHONG con hien tren nhan nao (da bo khoi nhan (O+C)/2, truoc do da bo khoi nhan Pivot va chu doc than nen 1m); bo dem van chay ngam. Bo dem GIAY cong don THEO TUNG KHUNG, dang <phut>.<giay> (AptMinSecStr(), 0 -> "0"; g_aptAccUpA[] / g_aptAccDnA[], AptUpADnATick(), DrawBreakStats() cong dt giay moi nhip):
-//               huong cua <ice2> doi theo lan ve truoc (tang -> UpA cong dt, giam -> DnA cong dt, bang nhau giu huong cu); UpA chi khi N >= 2 va dau ↑, DnA chi khi N >= 2 va dau ↓ [SUA UPA-10]; RESET ve 0 khi khung do sang nen moi.
 //
 //  2) NHAN RV1
 //     FORMAT : <TF>[*][ <N><↑/↓>] <BO>[ <S$>$<Smax> <Z$>$<Zmax>][ <ky><%>]   vd: 5m* 2↑ +1.2 3$5 6$15 D+0.35   [SUA TSMOVE-01] (<Ade> / <ice>% / <kj> / <ORV2> da CHUYEN sang nhan Ts, muc 3c)   [SUA RV1ORV2-01] [SUA RV1ORD-02] (<ORV2> = (O+C)/2 - RV2 hien tai, $ GIA, 1 chu so thap phan, LUON co dau +/-, thieu -> bo ca dau cach; <Ade>*<BO> noi bang dau "*"; <ice>%/<kj> noi bang "/")   [SUA RV1ICE-01] [SUA RV1ICE-02] [SUA RV1BO-01] (<BO> = (O+C)/2[0] - (O+C)/2[1], $ GIA, 1 chu so thap phan, co dau +/-, thieu -> "-"; <ice> = round((RV1 - S9) / (R9 - S9) * 100) + "%" (am: ice-100 nhu <ice2>, AptIce2Disp), RV1 = RV1 hien tai cua khung, R9 / S9 = muc 9 / 18 cua thang "nen Ts" (IchiTsLvlAll()), khong kep, ghi so goc; thieu -> "-")   [SUA ZS-01] [SUA ZS-02] [SUA RV1RUN-01] [SUA PVLBL-MOVE-01] (them " {<RV1W%>}" o cuoi khi InpRv1ShowW = true, vd 5m* 2↑ +1.2 3$5 6$15 D+0.35 {-40}; <BO> luon co, thieu -> "-", xem cong thuc o muc 1)
@@ -81,11 +79,6 @@
 //     KHUNG = khung dang chon o bang nut chon khung HH/LL (AptExtraLineTf()); HH / LL = max / min RV2 (nut "RV2" bat) hoac RV1 (tat) cua n nen DA DONG, n = g_aptBrkDBars (nut B<n>, kep 2..500) (AptRvChanHHLL()).
 //     Doan dut (STYLE_DASH rong 1) chay tu tam than nen (duong thang dung) lui ve TRAI InpBarBrkDLenPx pixel (mac dinh 40), mau hang nhan cua khung (AptTmWRowColor); doi khung than nen / bam nut B<n> -> kenh doi theo.
 //
-//  5b) NHAN CUOI DUONG HP1 / LP1 (nut "RV2" tat) hoac HP2 / LP2 (nut "RV2" bat) - kenh RV, xem DrawRvLinesSelTF() | object = "RV2_CHEND_H" / "RV2_CHEND_L" (OBJ_TEXT) | ve boi AptRv2ChanEndLblDraw()
-//     FORMAT : nhan LP1 (RV2_CHEND_L): <UpC>/<DnC>   |   nhan HP1 (RV2_CHEND_H): <UpD>/<DnD>   (dang <phut>.<giay>, 0 -> "0"; vd 3.25/0; truc thoi gian = VACH THAN nen lon (tMid), chu CAN TRAI, mep trai chu sat BEN PHAI vach than nen lon; mau duong)
-//     <UpC>/<DnC> = bo dem GIAY cong don cua khung dang ve kenh (khung chon o bang nut khung, AptExtraLineTf()): UpC khi LP > LP1 VA Close > Open, DnC khi LP < LP1 VA Close < Open (Close / Open = nen dang chay cua khung do); <UpD>/<DnD>: UpD khi HP > HP1 VA Close > Open, DnD khi HP < HP1 VA Close < Open; khong khop -> khong cong ([SUA UPCD-COND-02]).
-//                   LP / HP = cuoi duong LP / HP cua EMA Pivot (g_pvChEndLp / g_pvChEndHp), LP1 / HP1 = cuoi duong LP1 / HP1 cua kenh RV (g_rv2ChEndLp / g_rv2ChEndHp; HP2 / LP2 khi nut "RV2" bat). Reset ve 0 khi KHUNG DO sang nen moi (hoac doi khung).
-//                   Khong ve duong (thieu 1 trong 2 kenh) -> khong cong, khong co nhan.
 //
 //  5b2) DUONG OW ben trai than nen lon (CO QUA KHU) | object = PFX"BKOW_<k>" (OBJ_TREND LIEN STYLE_SOLID rong 1, mau InpBarOwLineColor = magenta, moi doan 1 object) | ve boi DrawBarOwLine() (goi dau DrawBarBrkDChannel()); input InpShowBarBrkOw, InpBarOwLineColor
 //     OW = chuoi OW cua khung dang chon o bang nut chon khung (AptExtraLineTf(), AptOwSeries(): EMA(Open) theo OW MODE UI, chu ky nut B<n>), moi diem = 1 nen cua khung do, toi da InpHistPoints diem, gop buoc theo InpMaxSegments (cung duong OW / RV1 / RV2 / Pivot);
@@ -140,7 +133,7 @@
 //     FORMAT : moi lenh 1 vach chu trang "-----STB" (BUY) / "-----STS" (SELL), tai gia LP (BUY) / HP (SELL) = LL / HH cua chuoi EMA Pivot cua khung chan lo (o nhap canh nut BUY, mac dinh M5) luc vao lenh;
 //              gia CHOT LUC VAO LENH, khong dich chuyen sau do; cung truc thoi gian voi nhan Pivot 1m, sat ben trai nhan.
 //
-//  NHAN DUOI DAY THAN NEN LON (BuildBarCurLblRows): 5 hang, hang 1 = <x.xx>% <x.x>$ (% = (Close - Close[1]) / Close * 100 cua nen dang chay, am khi Close < Close[1]; $ = Close - Close[1], gia, 1 so le), 2 = Dmax, 3 = Dmin, 4 = elapsed, 5 = Mo Hinh Tang/ Giam : <UpP>/<DnP> ([SUA PATCNT-01]: <phut>.<giay> mo hinh TANG / GIAM cua khung g_patTf (mac dinh 5m) trong luc duong pattern dang duoc ve, reset khi nen moi cua khung than nen lon).
+//  NHAN DUOI DAY THAN NEN LON (BuildBarCurLblRows): 4 hang, hang 1 = <x.xx>% <x.x>$ (% = (Close - Close[1]) / Close * 100 cua nen dang chay, am khi Close < Close[1]; $ = Close - Close[1], gia, 1 so le), 2 = Dmax, 3 = Dmin, 4 = elapsed.
 //     Khong con cac hang duoi <elapsed> (<IMB> cao / thap nhat tung khung, cao / thap tuan..5 nam, canh bao het gio). Moc cao / thap tuan, thang, qui, nam, 2..5 nam (lam tron ra BEN NGOAI dinh / day theo nut LAM TRON + so lan cham, pham vi W = o nhap trong bang LAM TRON UI, mac dinh 50) van tinh o AptPeriodExtremeUpdate().
 //     Cac moc nay con duoc DANH DAU tren thang gia tai truc thoi gian cua than nen lon (AptPeriodExtremeMarksDraw()): nhan "◆ <gia> <ky> cao (<n> lan)" / "◆ <gia> <ky> thap (<m> lan)", moc trung gia gop 1 nhan noi bang " | ".
 //     ALERT RIENG cho 8 moc nay (tuan / thang / qui / nam x cao / thap): am thanh rieng tung moc + push sang app MT5 dien thoai khi Bid vao vung moc - xem input nhom "18." va AptPeriodExtremeAlertCheck().
@@ -404,37 +397,6 @@ bool       g_touchedE  = false;
 //--- Break Stats
 datetime        g_lastBarTF = 0;
 
-// g_aptBrkAccLast = moc thoi gian lan cap nhat truoc cua DrawBreakStats(); dt (giay) cua nhip = TimeCurrent() - g_aptBrkAccLast, dung cho cac bo dem UpC/DnC/UpD/DnD va UpP/DnP.
-datetime        g_aptBrkAccLast = 0;
-// UpC / DnC, UpD / DnD (nhan cuoi duong LP1 / HP1 cua khung dang ve kenh): giay cong don; UpC: LP (EMA Pivot) > LP1 (RV) VA Close > Open, DnC: LP < LP1 VA Close < Open; UpD: HP > HP1 VA Close > Open, DnD: HP < HP1 VA Close < Open ([SUA UPCD-COND-02]); reset khi khung do sang nen moi (DrawBreakStats()).
-long            g_chAccUpC = 0, g_chAccDnC = 0, g_chAccUpD = 0, g_chAccDnD = 0;
-// [SUA UPA-01] UpA / DnA (nhan Pivot, THEO TUNG KHUNG g_tfList[i]): giay cong don; UpA: <ice2> >= 100% VA khung co <LVN>; DnA: <ice2> < 0% VA khung co <LVN>; reset khi khung do sang nen moi (g_aptAccBarT[i]).
-long            g_aptAccUpA[14];
-long            g_aptAccDnA[14];
-datetime        g_aptAccBarT[14];
-// [SUA UPA-04] <ice2> cua lan cap nhat TRUOC (theo khung g_tfList[i]; INT_MIN = chua co moc) va HUONG thay doi gan nhat (+1 tang / -1 giam / 0 chua co) cho UpA / DnA
-int             g_aptIce2Prev[14];
-int             g_aptIce2Dir [14];
-#define APT_UPA_MIN_N     2   // [SUA UPA-10] UpA chi cong khi N >= 2 (N = so nen cung chieu lien tiep, dau ↑); truoc la 1 [SUA UPA-08]
-#define APT_DNA_MIN_N     2   // [SUA UPA-10] DnA chi cong khi N >= 2 (dau ↓); truoc la 1 [SUA UPA-08]
-datetime        g_chAccBarT = 0;
-ENUM_TIMEFRAMES g_chAccTf   = PERIOD_CURRENT;
-// [SUA PATCNT-01] UpP / DnP (nhan duoi day than nen lon): giay cong don trong khi DUONG PATTERN cua khung g_patTf (mac dinh M5) dang duoc ve: UpP = mo hinh TANG (bias BULL), DnP = mo hinh GIAM (bias BEAR); mo hinh BOTH khong dem.
-//   Reset ve 0 khi KHUNG THAN NEN LON (g_barTF / InpBarChartTF) sang nen moi hoac doi khung (AptPatAccTick() ghi, goi tu DrawBreakStats(); BuildBarCurLblRows() doc).
-long            g_patAccUpP = 0, g_patAccDnP = 0;
-datetime        g_patAccBarT = 0;
-ENUM_TIMEFRAMES g_patAccTf   = PERIOD_CURRENT;
-
-// "<phut>.<giay>" tu so giay, vd 94 -> "1.34", 5 -> "0.05"; 0 (hoac am) -> "0" (khong ghi "0.00").
-string AptMinSecStr(const long sec)
-  {
-   const long s = (sec < 0) ? 0 : sec;
-   if(s == 0)
-      return "0";
-   const long ss = s % 60;
-   return IntegerToString(s / 60) + "." + ((ss < 10) ? "0" : "") + IntegerToString(ss);
-  }
-
 // Cache RV1 that (double) cua tung khung g_tfList[i]; DrawBreakStats() ghi moi nhip. Doc boi: huong lam tron moc OW (AptRndMarksDraw()); <BO> cua nhan Pivot (DrawRv2RsiLabels()).
 double          g_rv1ValCache[14];
 // Gia muc Pivot (gia tri EMA cua muc dang ve) theo g_tfList[i]; DrawWoodiePivotEma() ghi. 0.0 = chua co nhan Pivot hop le (tat InpShowWoodiePivotEma, thieu lich su...) -> noi doc ghi "-" hoac bo qua nhip cong don.
@@ -688,7 +650,6 @@ double g_aptRndOwPx[14];
 string g_rndMkPrefix = "RND_MK_";
 
 string AptRoundNearStr(const string tenMuc, const double lvlPx);   // khai bao truoc: than ham nam o duoi
-void   AptRv2ChanEndLblDraw();   // khai bao truoc: than ham nam o duoi (nhan cuoi duong HP2 / LP2)
 bool   AptOwNow(const ENUM_TIMEFRAMES tf, const int n, double &outLwma);   // khai bao truoc: than ham nam o duoi
 
 // ALERT GIA GAN MOC LAM TRON: EMA PIVOT CUA KHUNG CHON O BANG NUT CHON KHUNG (g_aptBrkDTfIdx, AptExtraLineTf(); muc Pivot = AptPivotHpLpLvlForTF(), cung EMA Pivot cua nhan Pivot)
@@ -976,7 +937,6 @@ void AptRndMarksDraw()
    AptRndAlertCheck(px, nm, n);   // alert khi EMA Pivot khung chon den gan moc (+/- InpRndAlertDist), doc lap voi viec ve nhan ben duoi
 
    AptRndCandlePaint();
-   AptRv2ChanEndLblDraw();   // nhan cuoi duong HP2 / LP2: chenh lech so voi moc lam tron gan nhat (bo moc vua cap nhat)
 
    int psec = PeriodSeconds(_Period);
    datetime t0 = iTime(_Symbol, _Period, 0);
@@ -2362,9 +2322,7 @@ string StatusText()
 
 //==================================================================
 //  DrawBreakStats: khong ve nhan nao. Moi nhip nuoi du lieu dung chung cho cac nhan / bang khac:
-//    g_rv1ValCache (RV1 that, doc boi AptRndMarksDraw()) cua 14 khung g_tfList; bo dem giay UpC / DnC / UpD / DnD cua nhan cuoi duong kenh HP1 / LP1 (g_chAcc*); bo dem mo hinh tang / giam (AptPatAccTick()).
-//  Dieu kien dem UpC / DnC / UpD / DnD: xem muc 5b dau file. Khong du du lieu -> khong cong ben nao.
-//  Reset UpC / DnC / UpD / DnD khi khung ve kenh sang nen moi hoac doi khung (g_chAccBarT / g_chAccTf).
+//    g_rv1ValCache (RV1 that, doc boi AptRndMarksDraw()) cua 14 khung g_tfList.
 //==================================================================
 
 int AptRvChanP();   // khai bao truoc: than ham nam o duoi (chu ky kenh HH/LL = nut B<n>, kep 2..500)
@@ -2589,8 +2547,6 @@ bool AptPivotEmaChanHHLLLvl(const ENUM_TIMEFRAMES tf, const int lvl, double &out
 int  AptOwNearestLvl(const double px, const double &lv[]);                      // khai bao truoc: than ham nam o duoi
 int  AptPivotHpLpLvlForTF(const ENUM_TIMEFRAMES tf);                           // khai bao truoc
 
-void AptPatAccTick(const long dt);   // khai bao truoc: than ham nam canh DrawAptSelectedPattern() ([SUA PATCNT-01] dem UpP / DnP)
-void AptUpADnATick(const long dt);   // khai bao truoc: than ham nam ngay sau AptPatAccTick() ([SUA UPA-01] dem UpA / DnA cua nhan Pivot)
 
 void DrawBreakStats()
   {
@@ -2598,70 +2554,15 @@ void DrawBreakStats()
    if(!g_s.valid)
       return;
 
-   // dt (giay) cho cac bo dem UpC/DnC/UpD/DnD va UpP/DnP: tinh MOT lan trong nhip nay.
-   //   Lan goi dau tien (g_aptBrkAccLast con 0), doc gio that bai, hoac khoang cach >= 3600 giay (chart vua mo lai / may vua thuc giac)
-   //   -> dt = 0: khong cong nhip nay, chi dat lai moc. Nhip cong don la nhip ve lai (DrawPanel -> DrawBreakStats, throttle 200 ms trong OnCalculate).
-   datetime _aptAccNow = TimeCurrent();
-   long     _aptAccDt  = 0;
-   if(_aptAccNow > 0)
-     {
-      long _aptAccDtL = (long)_aptAccNow - (long)g_aptBrkAccLast;
-      if(g_aptBrkAccLast > 0 && _aptAccDtL > 0 && _aptAccDtL < 3600)
-         _aptAccDt = _aptAccDtL;
-      g_aptBrkAccLast = _aptAccNow;
-     }
-
    for(int i=0; i<14; i++)
      {
       double rvDiff = 0.0;
       double q1     = 0.0;
       double rv0    = 0.0;
       AptRv1DiffAndQ1(g_tfList[i], rvDiff, q1, rv0);   // chi lay rv0 (RV1 that) de ghi g_rv1ValCache[] ben duoi
-      // Cache RV1 that (rv0) cho khoi cong don ben duoi. AptRv1DiffAndQ1() that bai -> rv0 = 0.0 -> cache 0 -> khung nay bo qua cac dieu kien can RV1 > 0.
+      // Cache RV1 that (rv0). AptRv1DiffAndQ1() that bai -> rv0 = 0.0 -> cache 0 -> noi dung doc g_rv1ValCache[] bo qua khung nay (dieu kien can RV1 > 0).
       g_rv1ValCache[i] = rv0;
      }
-
-   AptUpADnATick(_aptAccDt);   // [SUA UPA-01] UpA / DnA THEO TUNG KHUNG cua nhan Pivot (xem AptUpADnATick())
-
-   // UpC / DnC, UpD / DnD cua KHUNG DANG VE KENH (nhan cuoi duong LP1 / HP1): LP / HP = cuoi duong EMA Pivot, LP1 / HP1 = cuoi duong kenh RV; reset khi khung do sang nen moi / doi khung.
-   if(g_rv2ChEndOk && g_pvChEndOk)
-     {
-      const datetime _chBt = iTime(_Symbol, g_rv2ChEndTf, 0);
-      if(g_chAccBarT != _chBt || g_chAccTf != g_rv2ChEndTf)
-        {
-         g_chAccBarT = _chBt;
-         g_chAccTf   = g_rv2ChEndTf;
-         g_chAccUpC  = 0;
-         g_chAccDnC  = 0;
-         g_chAccUpD  = 0;
-         g_chAccDnD  = 0;
-        }
-      else
-         if(_aptAccDt > 0 && g_pvChEndLp > 0.0 && g_pvChEndHp > 0.0)
-           {
-            // [SUA CDSRC-DEL-01] HP1 / LP1 = cuoi duong kenh RV (g_rv2ChEndHp / g_rv2ChEndLp)
-            const double _chHp1 = g_rv2ChEndHp, _chLp1 = g_rv2ChEndLp;
-            if(_chHp1 > 0.0 && _chLp1 > 0.0)
-              {
-            // [SUA UPCD-COND-02] (nen dang chay cua khung ve kenh: Close = iClose(tf, 0), Open = iOpen(tf, 0)); truong hop khong khop dieu kien nao -> KHONG cong:
-            //   nhan HP1: UpD cong khi HP > HP1 VA Close > Open; DnD cong khi HP < HP1 VA Close < Open
-            //   nhan LP1: UpC cong khi LP > LP1 VA Close > Open; DnC cong khi LP < LP1 VA Close < Open
-            const double _chOpen  = iOpen (_Symbol, g_rv2ChEndTf, 0);
-            const double _chClose = iClose(_Symbol, g_rv2ChEndTf, 0);
-            if(g_pvChEndLp > _chLp1 && _chClose > _chOpen)
-               g_chAccUpC += _aptAccDt;
-            if(g_pvChEndLp < _chLp1 && _chClose < _chOpen)
-               g_chAccDnC += _aptAccDt;
-            if(g_pvChEndHp > _chHp1 && _chClose > _chOpen)
-               g_chAccUpD += _aptAccDt;
-            if(g_pvChEndHp < _chHp1 && _chClose < _chOpen)
-               g_chAccDnD += _aptAccDt;
-              }
-           }
-      AptRv2ChanEndLblDraw();   // cap nhat chu nhan cuoi duong LP1 / HP1 moi nhip
-     }
-
-   AptPatAccTick(_aptAccDt);   // [SUA PATCNT-01] UpP / DnP cua nhan duoi day than nen lon
   }
 
 //==================================================================
@@ -4770,7 +4671,7 @@ string M1LvnColRunTxt(const int k, const int s);   // [SUA DOTRUN-01] khai bao t
 
 // [SUA LVNH-02] <LVN>: GIA px (px <= 0 -> Bid) trong vung LVN -> "<pct>L" (cung AptLvnPushStr()); con lai (ke ca vung HVN) -> "".
 //   pct = vi tri cua gia trong vung (0 = mep duoi, 100 = mep tren), lam tron so nguyen. LVN va HVN KHONG BAO GIO chong nhau. Chi dung de HIEN CHU <LVN> (nhan Pivot / tooltip thang);
-//   cac dieu kien "khung co <LVN>" (dau "*", UpA / DnA, to mau...) van dung AptLvnPushStr() (chi vung LVN, khong tinh HVN).
+//   cac dieu kien "khung co <LVN>" (dau "*", to mau...) van dung AptLvnPushStr() (chi vung LVN, khong tinh HVN).
 string AptLvnHvnStr(const int idx,const ENUM_TIMEFRAMES tf,const double px=0.0)
   {
    const string l = AptLvnPushStr(idx,tf,px);   // cung lam moi cache vung theo nen (LVN + HVN)
@@ -5500,47 +5401,14 @@ string AptPatTfText(const ENUM_TIMEFRAMES tf)
    return("");
   }
 
-//  [SUA PATCNT-01] AptPatAccTick: cong don giay UpP / DnP. dt = giay cua nhip nay (DrawBreakStats()). Duong pattern cua khung g_patTf (mac dinh M5) dang duoc ve (cung dieu kien AptPatDrawPatternOf():
-//    valid, mode > 0, t1 / t2 > 0): bias BULL (mo hinh TANG) -> UpP, bias BEAR (mo hinh GIAM) -> DnP, BOTH khong dem. Reset ve 0 khi KHUNG THAN NEN LON (g_barTF; mac dinh InpBarChartTF) sang nen moi / doi khung; nhip reset khong cong.
-void AptPatAccTick(const long dt)
-  {
-   ENUM_TIMEFRAMES bigTf=InpBarChartTF;
-   if(g_barTF!=InpBarChartTF)
-      bigTf=g_barTF;
-   const datetime bt=iTime(_Symbol,bigTf,0);
-   if(g_patAccBarT!=bt || g_patAccTf!=bigTf)
-     {
-      g_patAccBarT=bt;
-      g_patAccTf=bigTf;
-      g_patAccUpP=0;
-      g_patAccDnP=0;
-      return;
-     }
-   if(dt<=0)
-      return;
-   ENUM_TIMEFRAMES tf=g_patTf;
-   if(tf==PERIOD_CURRENT)
-      tf=_Period;
-   for(int i=0;i<14;i++)
-      if(g_tfList[i]==tf)
-        {
-         const bool drawn=(g_aptPat[i].valid && g_aptPat[i].mode>0 && g_aptPat[i].t1>0 && g_aptPat[i].t2>0);
-         if(drawn && g_aptPat[i].bias=="BULL")
-            g_patAccUpP+=dt;
-         else if(drawn && g_aptPat[i].bias=="BEAR")
-            g_patAccDnP+=dt;
-         break;
-        }
-  }
-
 // [SUA ICE2-NEG-01] CHU HIEN THI cua <ice2> (int ice = round((gia - S9) / (R9 - S9) * 100), S9 = 0%, R9 = 100%): ice >= 0 -> "<ice>%"; ice < 0 (gia DUOI S9) -> "<ice - 100>%" (vd -61 -> "-161%"),
-//   CUNG cach ghi voi moc Fibonacci extend am cua thang Ts (AptTsFibDraw(): "-161.8%" nam o ice2 = -61.8). CHI DOI CHU: cac so ice dung de to mau / huong / UpA / DnA van la gia tri goc (khong tru 100).
+//   CUNG cach ghi voi moc Fibonacci extend am cua thang Ts (AptTsFibDraw(): "-161.8%" nam o ice2 = -61.8). CHI DOI CHU: cac so ice dung de to mau / huong van la gia tri goc (khong tru 100).
 string AptIce2Disp(const int ice)
   {
    return IntegerToString((ice < 0) ? ice - 100 : ice) + "%";
   }
 
-// [SUA ICEMID-01] Gia tham chieu cua <icerv2> / <ice> / <ice2> (nhan Pivot) va cua bo dem UpA / DnA = (Open + Close) / 2 cua nen DANG CHAY cua khung tf (cung gia nhan (O+C)/2, AptOpenMkDraw()); thieu Open / Close -> 0.
+// [SUA ICEMID-01] Gia tham chieu cua <icerv2> / <ice> / <ice2> (nhan Pivot) = (Open + Close) / 2 cua nen DANG CHAY cua khung tf (cung gia nhan (O+C)/2, AptOpenMkDraw()); thieu Open / Close -> 0.
 double AptPvIceRefPx(const ENUM_TIMEFRAMES tf)
   {
    const double o = iOpen (_Symbol, tf, 0);
@@ -5548,61 +5416,6 @@ double AptPvIceRefPx(const ENUM_TIMEFRAMES tf)
    if(!(o > 0.0) || !(c > 0.0))
       return 0.0;
    return (o + c) * 0.5;
-  }
-
-// [SUA UPA-01] AptUpADnATick: UpA / DnA THEO TUNG KHUNG (14 khung g_tfList[i]) cua nhan (O+C)/2. dt = giay cua nhip nay (DrawBreakStats()).
-//   [SUA UPA-04] <ice2> = round(((O+C)/2 - S9) / (R9 - S9) * 100), (O+C)/2 = nen khung DANG CHAY, S9 / R9 = muc 18 / 9 cua thang "nen Ts" (IchiTsLvlAll()) - CUNG gia tri hien tren nhan (O+C)/2.
-//   Moi nhip ve (ke ca nhip dt = 0) so <ice2> voi gia tri LAN TRUOC: tang (vd 57 -> 60) -> HUONG = tang; giam (60 -> 57) -> HUONG = giam; bang nhau -> giu HUONG cu.
-//   Moi nhip co dt > 0: HUONG tang -> UpA += dt; HUONG giam -> DnA += dt. Khung vua sang nen moi: reset UpA / DnA / moc / HUONG, KHONG cong; nhip dau tien sau do chi dat moc.
-//   [SUA UPA-07] DIEU KIEN: UpA chi cong khi <ice2> tang VA N >= 2 VA dau N la ↑; DnA chi cong khi <ice2> giam VA N >= 2 VA dau N la ↓ [SUA UPA-08] [SUA UPA-10] (N<↑/↓> = AptOpenRunTxt() cua khung; doji -> khong cong).
-//   Khong xet <LVN>. Thieu Bid / thang / R9 <= S9 -> khong cap nhat.
-//   Dem doc lap voi tick check box khung (g_tfRowShow[]).
-void AptUpADnATick(const long dt)
-  {
-   const double bid = SymbolInfoDouble(_Symbol, SYMBOL_BID);
-   for(int i = 0; i < 14; i++)
-     {
-      const datetime bt = iTime(_Symbol, g_tfList[i], 0);
-      if(bt <= 0)
-         continue;
-      if(g_aptAccBarT[i] != bt)
-        {
-         g_aptAccBarT[i]  = bt;
-         g_aptAccUpA[i]   = 0;
-         g_aptAccDnA[i]   = 0;
-         g_aptIce2Prev[i] = INT_MIN;   // [SUA UPA-04] nen moi: dat lai moc + huong
-         g_aptIce2Dir [i] = 0;
-         continue;
-        }
-      double lv[], rs[];
-      if(!IchiTsLvlAll(i, g_tfList[i], lv, rs) || ArraySize(lv) < 19 || !(lv[9] > 0.0) || !(lv[18] > 0.0) || !(lv[9] > lv[18]))
-         continue;
-      const double midPx = AptPvIceRefPx(g_tfList[i]);   // [SUA ICEMID-01] <ice2> theo (O+C)/2 cua nen dang chay
-      if(!(midPx > 0.0))
-         continue;
-      const int ice2 = (int)MathRound((midPx - lv[18]) / (lv[9] - lv[18]) * 100.0);
-      if(g_aptIce2Prev[i] != INT_MIN)
-        {
-         if(ice2 > g_aptIce2Prev[i])
-            g_aptIce2Dir[i] = 1;
-         else
-            if(ice2 < g_aptIce2Prev[i])
-               g_aptIce2Dir[i] = -1;
-        }
-      g_aptIce2Prev[i] = ice2;
-      if(dt <= 0 || bid <= 0.0)
-         continue;
-      // [SUA UPA-07] them dieu kien chuoi nen <N><↑/↓> cua khung (AptOpenRunTxt(): "2↑" = 2 nen xanh lien tiep tinh tu nen dang chay, "3↓" = 3 nen do; doji / thieu du lieu -> "" -> khong cong):
-      //   UpA cong dt khi <ice2> TANG (huong = tang) VA N >= APT_UPA_MIN_N VA dau cua N la ↑;  DnA cong dt khi <ice2> GIAM (huong = giam) VA N >= APT_DNA_MIN_N VA dau cua N la ↓. [SUA UPA-08] [SUA UPA-10] ca hai nguong = 2 (N = 1 -> khong cong).
-      const string runTx = AptOpenRunTxt(g_tfList[i]);
-      const int    runN  = (int)StringToInteger(runTx);   // phan so dau chuoi ("2↑" -> 2)
-      const int    runCh = (StringLen(runTx) > 0) ? (int)StringGetCharacter(runTx, StringLen(runTx) - 1) : 0;
-      if(g_aptIce2Dir[i] > 0 && runCh == 0x2191 && runN >= APT_UPA_MIN_N)
-         g_aptAccUpA[i] += dt;
-      else
-         if(g_aptIce2Dir[i] < 0 && runCh == 0x2193 && runN >= APT_DNA_MIN_N)
-            g_aptAccDnA[i] += dt;
-     }
   }
 
 void DrawAptSelectedPattern()
@@ -5656,7 +5469,7 @@ color AptBocLvlColor(const int lvl, const double open, const double close)
   }
 
 //==================================================================
-//  AptBarMidTick: tam than nen lon (tMid, BarChartMidTime(0, ...)) va do dai nua than tickLen (giay) cua Bar Chart s = 0, dung chung cho AptBarLeftEdgeTime() / AptRv2ChanEndLblDraw(). Khong tinh duoc -> false.
+//  AptBarMidTick: tam than nen lon (tMid, BarChartMidTime(0, ...)) va do dai nua than tickLen (giay) cua Bar Chart s = 0, dung chung cho AptBarLeftEdgeTime(). Khong tinh duoc -> false.
 //==================================================================
 bool AptBarMidTick(datetime &tMid, datetime &tickLen)
   {
@@ -6382,7 +6195,6 @@ input color InpOpenMkLvnColor    = clrLime;     // [SUA OPNZONE-01] Mau nhan khi
 input color InpOpenMkBelowColor  = clrSilver;   // [SUA OPNZONE-01] Mau nhan khi Bid < gia nhan (>= 0.5 point) va nhan KHONG nam trong vung S1..S9 cua EMA Pivot
 input color InpOpenMkAboveRColor = clrOrange;   // [SUA OPNZONE-01] Mau nhan khi Bid > gia nhan (>= 0.5 point) VA nhan nam trong vung R1..R9 cua EMA Pivot
 input color InpOpenMkBelowSColor = clrWhite;    // [SUA OPNZONE-01] Mau nhan khi Bid < gia nhan (>= 0.5 point) VA nhan nam trong vung S1..S9 cua EMA Pivot
-input bool  InpRv2ChEndLblShow   = false;       // [SUA CHENDLBL-01] Bat / tat 2 nhan cuoi duong HP1 / LP1 (HP2 / LP2): <UpD>/<DnD> va <UpC>/<DnC>. MAC DINH TAT; dat true de hien lai
 input int   InpOpenMkGapPx       = 2;           // [SUA OPNMID-03] Khe ho (px) giua VACH THAN nen lon (duong doc o giua nen) va mep trai chu; 0 = sat han vach
 
 // --- Do dai vach Open/Close (va diem gan nhan): khi InpBarTickFixedLen bat, KHONG scale theo InpBarChartTF ma lay theo MOT khung tham chieu
@@ -6542,18 +6354,9 @@ string g_tfName[RV2_TF_COUNT] = { "1m", "5m", "15m", "30m", "1h", "2h", "3h", "4
 //--- Prefix object OBJ_TREND cua duong RV2 va duong RV1 (Rolling VWAP truoc khi qua EMA) cua KHUNG CHON o nut UI (xem DrawRvLinesSelTF()).
 //    Hai prefix khong la tien to cua nhau nen ObjectsDeleteAll cua duong nay khong xoa nham duong kia.
 string g_rv2LinePrefix = "RV2_LINE_";
-// Nhan CUOI duong HP1 / LP1 (hoac HP2 / LP2) (OBJ_TEXT "RV2_CHEND_H" / "RV2_CHEND_L"): <UpD>/<DnD> (HP1) va <UpC>/<DnC> (LP1) cua khung dang ve kenh (xem AptRv2ChanEndLblDraw()).
-//   Cache duoi day do DrawRvLinesSelTF() ghi (diem cuoi hai duong): thoi gian tExt, gia HP[0] / LP[0], mau, khung; g_rv2ChEndOk = false khi khong ve duong.
 // Kenh HP / LP cua chuoi OW (xem DrawOwChanSelTF()): object OBJ_TREND "OWCH_HP_<n>" / "OWCH_LP_<n>".
 string   g_owChHpPrefix = "OWCH_HP_";
 string   g_owChLpPrefix = "OWCH_LP_";
-string   g_rv2ChEndLblPrefix = "RV2_CHEND_";
-bool     g_rv2ChEndOk  = false;
-datetime g_rv2ChEndT   = 0;
-double   g_rv2ChEndHp  = 0.0;
-double   g_rv2ChEndLp  = 0.0;
-color    g_rv2ChEndClr = clrWhite;
-ENUM_TIMEFRAMES g_rv2ChEndTf = PERIOD_CURRENT;   // khung dang ve kenh HP / LP (khung cua <UpC>/<DnC> <UpD>/<DnD> o nhan cuoi duong)
 string g_rv1LinePrefix = "RV1_LINE_";
 
 //--- Prefix cot nhan RV2 (OBJ_TEXT). Ten day du = prefix + ten khung (vd "RV2_RSILBL_15m"), khong trung ten voi duong RV2 (g_rv2LinePrefix). ---
@@ -8510,7 +8313,7 @@ void AptPeriodExtremeAlertCheck()
   }
 
 //+------------------------------------------------------------------+
-//| BuildBarCurLblRows: dung cac hang nhan cua cum duoi than nen lon (% (Close - Close[1]) / Close, Dmax/Dmin, elapsed, <UpP>/<DnP> pattern); tra ve so hang. |
+//| BuildBarCurLblRows: dung cac hang nhan cua cum duoi than nen lon (% (Close - Close[1]) / Close, Dmax/Dmin, elapsed); tra ve so hang. |
 //+------------------------------------------------------------------+
 int BuildBarCurLblRows(string &rows[])
 {
@@ -8575,13 +8378,6 @@ int BuildBarCurLblRows(string &rows[])
       int _n3 = ArraySize(rows);
       ArrayResize(rows, _n3 + 1);
       rows[_n3] = ElapsedToStr(_bcEl);
-   }
-
-   //--- (4) [SUA PATCNT-01] <UpP>/<DnP> = <phut>.<giay> cua mo hinh TANG / GIAM khung g_patTf dang duoc ve duong pattern; reset khi nen moi cua khung than nen lon ---
-   {
-      int _n4 = ArraySize(rows);
-      ArrayResize(rows, _n4 + 1);
-      rows[_n4] = "Mo Hinh Tang/ Giam : " + AptMinSecStr(g_patAccUpP) + "/" + AptMinSecStr(g_patAccDnP);
    }
 
    return(ArraySize(rows));
@@ -10047,45 +9843,6 @@ void DrawRvLinesSelTFCore()
    datetime tExt      = iTime(_Symbol, _Period, 0);
    AptChanPolyline(g_rv2LinePrefix, lineColor, hh2, valid, tSample, step, STYLE_DASH, 1, tExt);
    AptChanPolyline(g_rv1LinePrefix, lineColor, ll2, valid, tSample, step, STYLE_DASH, 1, tExt);
-
-   // Diem cuoi hai duong (tExt, HP[0], LP[0]) + khung, cho nhan <IMB> cuoi duong (AptRv2ChanEndLblDraw()).
-   if(tExt > 0 && hh2[0] > 0.0 && ll2[0] > 0.0)
-     {
-      g_rv2ChEndT   = tExt;
-      g_rv2ChEndHp  = hh2[0];
-      g_rv2ChEndLp  = ll2[0];
-      g_rv2ChEndClr = lineColor;
-      g_rv2ChEndTf  = tf;
-      g_rv2ChEndOk  = true;
-     }
-}
-
-//+------------------------------------------------------------------+
-//| AptRv2ChanEndLblDraw: nhan o CUOI duong HP va LP cua kenh RV (HP1 / LP1 khi nut "RV2" tat, HP2 / LP2 khi bat). Truc thoi gian = VACH THAN nen lon   |
-//|   (tMid cua AptBarMidTick(); gia HP[0] / LP[0]; chu CAN TRAI = mep trai chu sat BEN PHAI vach than nen lon; mau duong).                            |
-//|   Noi dung (KHUNG dang ve kenh g_rv2ChEndTf): nhan LP1 (nmL) = <UpC>/<DnC> (giay cong don: UpC khi LP > LP1 VA Close > Open, DnC khi LP < LP1 VA Close < Open), nhan HP1 (nmH) = <UpD>/<DnD> (UpD khi HP > HP1 VA Close > Open, DnD khi HP < HP1 VA Close < Open),  |
-//|   dang <phut>.<giay> (AptMinSecStr()); reset khi khung do sang nen moi (DrawBreakStats()). Khong ve duong HP / LP -> xoa nhan.                                  |
-//+------------------------------------------------------------------+
-void AptRv2ChanEndLblDraw()
-{
-   string nmH = g_rv2ChEndLblPrefix + "H";
-   string nmL = g_rv2ChEndLblPrefix + "L";
-   if(!InpRv2ChEndLblShow || !g_rv2ChEndOk || g_rv2ChEndT <= 0)   // [SUA CHENDLBL-01] tat (mac dinh) -> xoa 2 nhan cuoi duong HP1 / LP1
-   {
-      ObjectDelete(0, nmH);
-      ObjectDelete(0, nmL);
-      return;
-   }
-   datetime tLbl = 0, tLblTk = 0;
-   if(!AptBarMidTick(tLbl, tLblTk))   // vach THAN nen lon (duong doc o giua nen, tMid): nhan neo TRAI ngay sat ben phai vach nay; khong tinh duoc -> diem cuoi duong
-      tLbl = 0;
-   if(tLbl <= 0)
-      tLbl = g_rv2ChEndT;
-   // HP1: <UpD>/<DnD>; LP1: <UpC>/<DnC> (bo dem giay cua khung dang ve kenh, DrawBreakStats() ghi)
-   const string sHp1 = AptMinSecStr(g_chAccUpD) + "/" + AptMinSecStr(g_chAccDnD);
-   const string sLp1 = AptMinSecStr(g_chAccUpC) + "/" + AptMinSecStr(g_chAccDnC);
-   MakeTextPv(nmH, tLbl, g_rv2ChEndHp, sHp1, g_rv2ChEndClr, ANCHOR_LEFT);
-   MakeTextPv(nmL, tLbl, g_rv2ChEndLp, sLp1, g_rv2ChEndClr, ANCHOR_LEFT);
 }
 
 //+------------------------------------------------------------------+
@@ -10274,9 +10031,7 @@ void DrawRvLinesSelTF()
 {
    DrawOwChanSelTF();          // kenh HP / LP cua chuoi OW (co cache)
    DrawTenkanChanSelTF();      // kenh HP / LP cua Tenkan-sen (do, co cache)
-   g_rv2ChEndOk = false;       // Core dat lai true khi ve duoc duong HP2 / LP2
    DrawRvLinesSelTFCore();
-   AptRv2ChanEndLblDraw();     // ve / xoa nhan cuoi duong theo bo moc lam tron hien co
 }
 
 //+------------------------------------------------------------------+
@@ -11306,7 +11061,7 @@ void AptOpenMkDraw(const int fs)
    if(t0 <= 0 || secChart <= 0)
       return;
    // [SUA OPNMID-03] cot nhan SAT than nen lon: mep trai chu = VACH THAN nen lon (duong doc o giua nen, tMid cua AptBarMidTick()) + InpOpenMkGapPx px (px -> giay theo CHART_SCALE);
-   //   cung moc voi nhan cuoi duong HP / LP (AptRv2ChanEndLblDraw()). [SUA OPNMID-02]
+   //   [SUA OPNMID-02]
    int scaleOp = (int)ChartGetInteger(0, CHART_SCALE);
    if(scaleOp < 0) scaleOp = 0;
    if(scaleOp > 5) scaleOp = 5;
@@ -13123,7 +12878,7 @@ void DrawRv2RsiLabels()
          ObjectDelete(0, g_rv1RsiLblPrefix + g_tfName[_hk]);
         }
 
-   if(!InpShowRv2RsiLbl && !InpShowRv1RsiLbl) { ObjectsDeleteAll(0, g_rndMkPrefix); AptRndCandlePaint(); AptRv2ChanEndLblDraw(); return; }   // tat nhan -> go luon danh dau lam tron (va bo to mau nen)
+   if(!InpShowRv2RsiLbl && !InpShowRv1RsiLbl) { ObjectsDeleteAll(0, g_rndMkPrefix); AptRndCandlePaint(); return; }   // tat nhan -> go luon danh dau lam tron (va bo to mau nen)
 
    // [SUA OWFMT-01] <ky><%> (chuyen tu nhan OW sang nhan RV1, dat sau <TF>): % doi gia cua Bid so voi gia chuan cua ky chon (InpOwShowPct / InpOwPctPeriod / InpOwPctRef), chung cho 14 khung; tat / thieu gia -> ""
    const string _rv1PctTxt = InpOwShowPct ? AptOwPctText(SymbolInfoDouble(_Symbol, SYMBOL_BID)) : "";
@@ -14505,11 +14260,6 @@ void SpmStatsDraw();
 void SlRecord(const int id, const int type);   // chot gia chan lo luc vao lenh (muc 7A)
 void SlDrop(const int id);                    // xoa gia chan lo + vach khi dong lenh (muc 7A)
 
-//--- thong ke ro lenh
-int      g_bSecProfit   = 0;
-int      g_bSecLoss     = 0;
-int      g_bSecFlat     = 0;
-
 //--- thong ke da dong
 double   g_realized     = 0.0;
 int      g_closedCount  = 0;
@@ -14599,14 +14349,6 @@ double PosProfit(const SimPos &p)
          res = 0.0;
      }
    return res;
-  }
-
-double BasketPL()
-  {
-   double s = 0.0;
-   for(int i = 0; i < ArraySize(g_pos); i++)
-      s += g_pos[i].pl;
-   return s;
   }
 
 //+------------------------------------------------------------------+
@@ -14850,9 +14592,6 @@ void DeleteAddObjects()
 
 void ResetBasketStats()
   {
-   g_bSecProfit = 0;
-   g_bSecLoss   = 0;
-   g_bSecFlat   = 0;
    g_confirmType = -1;
    g_confirmTime = 0;
    //--- BO SUNG: xoa luon bo dem lai/lo + thoi gian cong don cua nguong nhoi
@@ -16118,14 +15857,6 @@ void UpdateAll(bool draw)
         }
      }
 
-   if(dt > 0 && n > 0)
-     {
-      double tot = BasketPL();
-      if(tot > 0.0)      g_bSecProfit += dt;
-      else if(tot < 0.0) g_bSecLoss   += dt;
-      else               g_bSecFlat   += dt;
-     }
-
    CheckStopLosses();   // Bid cham vach -----STB / -----STS -> dong lenh mo phong (moi tick)
 
    //--- BO SUNG: dem lai/lo + thoi gian cong don cua NGUONG NHOI ke tiep
@@ -16220,7 +15951,7 @@ void SaveState()
    if(h == INVALID_HANDLE)
       return;
 
-   FileWrite(h, g_nextId, DoubleToString(g_realized, 2), g_closedCount, g_bSecProfit, g_bSecLoss, g_bSecFlat);
+   FileWrite(h, g_nextId, DoubleToString(g_realized, 2), g_closedCount);
    for(int i = 0; i < ArraySize(g_pos); i++)
       FileWrite(h,
                 g_pos[i].id,
@@ -16249,9 +15980,8 @@ void LoadState()
    g_nextId      = (int)StringToInteger(FileReadString(h));
    g_realized    = StringToDouble(FileReadString(h));
    g_closedCount = (int)StringToInteger(FileReadString(h));
-   g_bSecProfit  = (int)StringToInteger(FileReadString(h));
-   g_bSecLoss    = (int)StringToInteger(FileReadString(h));
-   g_bSecFlat    = (int)StringToInteger(FileReadString(h));
+   while(!FileIsLineEnding(h) && !FileIsEnding(h))   // file cu: dong dau con 3 cot thoi gian rong (da bo) -> bo qua
+      FileReadString(h);
 
    ArrayResize(g_pos, 0);
    while(!FileIsEnding(h))
@@ -19470,12 +19200,6 @@ int OnInit()
       g_imbVaBarT[_imbI] = 0;
      }
 
-   g_aptBrkAccLast = 0;
-   ArrayInitialize(g_aptAccUpA, 0);   // [SUA UPA-01]
-   ArrayInitialize(g_aptAccDnA, 0);
-   ArrayInitialize(g_aptIce2Prev, INT_MIN);   // [SUA UPA-04]
-   ArrayInitialize(g_aptIce2Dir, 0);
-   ArrayInitialize(g_aptAccBarT, 0);
 
    //==================================================================
 
@@ -19563,7 +19287,6 @@ void OnDeinit(const int reason)
    //==================================================================
    ObjectsDeleteAll(0, g_rv2LinePrefix, -1, OBJ_TREND);
    ObjectsDeleteAll(0, g_rv1LinePrefix, -1, OBJ_TREND);
-   ObjectsDeleteAll(0, g_rv2ChEndLblPrefix, -1, OBJ_TEXT);   // nhan cuoi duong HP2 / LP2
    ObjectsDeleteAll(0, g_owChHpPrefix, -1, OBJ_TREND);   // kenh HP / LP cua chuoi OW
    ObjectsDeleteAll(0, g_owChLpPrefix, -1, OBJ_TREND);
    ObjectsDeleteAll(0, g_tkChHpPrefix);   // SUA TSDOT-01: moi loai object (OBJ_ARROW cham + OBJ_TREND cu)   // kenh HP / LP cua Tenkan-sen
