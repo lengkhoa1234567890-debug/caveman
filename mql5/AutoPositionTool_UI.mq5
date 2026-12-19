@@ -17549,6 +17549,7 @@ struct SEwRes
    int    wave;                  // so song DA CO diem: 1..5 = song 1..5, 6 = A, 7 = B, 8 = C (song cuoi = song DANG CHAY / vua xong)
    double px[EW_MAXLEG + 1];     // gia THAT (PP-RV1) cua diem 0..wave
    double rs[EW_MAXLEG + 1];     // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
+   int    ix[EW_MAXLEG + 1];     // [SUA ELLIOTT-12] vi tri (chi so chuoi p[], 0 = cu nhat) cua diem 0..wave: dung de ve tung moc dung THOI GIAN
    int    chk;                   // so luat RSI da kiem
    int    pass;                  // so luat RSI khop
    int    score;                 // diem xep hang cach dem: wave * 10000 + ti le luat RSI khop (chon cach dem tot nhat giua cac diem bat dau / nguong ZigZag)
@@ -17780,6 +17781,7 @@ void EwTryT(const double &p[], const double &r[], const int n, const int period,
         {
          best.px[i] = pv[s + i];
          best.rs[i] = rv[i] ? r[pi[s + i]] : -1.0;
+         best.ix[i] = pi[s + i];
         }
       best.rsiNow = r[n - 1];
      }
@@ -18064,6 +18066,8 @@ bool   g_ewLadOk  [14];
 int    g_ewLadDir [14];
 int    g_ewLadWave[14];
 double g_ewLadPx  [14];   // gia (PP-RV1 EMA) cua moc dang o
+datetime g_ewLadT [14][EW_MAXLEG + 1];   // [SUA ELLIOTT-12] THOI GIAN va GIA cua tung diem 0..wave cua song (ve tung moc + doan noi)
+double g_ewLadP   [14][EW_MAXLEG + 1];
 double g_ewLadRs3 [14];   // RSI THAT tai moc 3 / moc 5 (-1 = chua co): dung cho moc RSI "phan ky" cua moc 5 / B
 double g_ewLadRs5 [14];
 string g_ewLadTip [14];
@@ -18190,6 +18194,24 @@ void EwBuild()
       g_ewLadDir [i] = res.dir;
       g_ewLadWave[i] = w;
       g_ewLadPx  [i] = res.px[w];
+      {
+       const ENUM_TIMEFRAMES tfI = g_tfList[i];
+       const long psI = PeriodSeconds(tfI);
+       for(int k = 0; k <= w; k++)
+         {
+          datetime tt = iTime(_Symbol, tfI, n - 1 - res.ix[k]);   // diem k cua chuoi = nen RV1 shift (n - 1 - ix); diem cuoi (ix = n - 1) = nen dang chay
+          if(tt <= 0)
+             tt = iTime(_Symbol, _Period, 0);
+          else
+            {
+             tt += (datetime)(psI / 2);                          // giua nen khung
+             if(tt > TimeCurrent())
+                tt = iTime(_Symbol, _Period, 0);
+            }
+          g_ewLadT[i][k] = tt;
+          g_ewLadP[i][k] = res.px[k];
+         }
+      }
       g_ewLadRs3 [i] = (w >= 3) ? res.rs[3] : -1.0;
       g_ewLadRs5 [i] = (w >= 5) ? res.rs[5] : -1.0;
       g_ewRows[row] = EwTrim(g_tfLabel[i] + " " + (up ? "TANG " : "GIAM ") + EwStepName(w) + " " + EwMeaning(res.dir, w)
@@ -18272,6 +18294,69 @@ string EwNextRsi(const bool up, const int nx, const double r3, const double r5)
 void EwLadderDelete()
   {
    ObjectsDeleteAll(0, SPM_PFX + "ELAD_");
+   ObjectsDeleteAll(0, SPM_PFX + "ELPT_");
+   ObjectsDeleteAll(0, SPM_PFX + "ELSG_");
+  }
+
+//--- [SUA ELLIOTT-12] ve / xoa TUNG MOC (diem 0..wave) cua song khung i: nhan "<khung> <moc>" tai (THOI GIAN, GIA) cua diem do (dinh -> chu nam tren, day -> chu nam duoi) + doan noi diem k - 1 -> k.
+//    nPrev = so diem da ve lan truoc (xoa phan thua khi song ngan lai / het song); tra so diem da ve.
+int EwPointsDraw(const int i, const int nPrev)
+  {
+   int cnt = 0;
+   if(g_ewLadOk[i])
+     {
+      const int  w  = g_ewLadWave[i];
+      const bool up = (g_ewLadDir[i] > 0);
+      const color cl = up ? C'80,220,120' : C'255,110,110';
+      for(int k = 0; k <= w; k++)
+        {
+         if(!(g_ewLadT[i][k] > 0) || !(g_ewLadP[i][k] > 0.0))
+            continue;
+         const bool isTop = (((k % 2) == 1) == up);              // song TANG: moc le = dinh, chan = day; song GIAM dao nguoc
+         const string nmP = SPM_PFX + "ELPT_" + IntegerToString(i) + "_" + IntegerToString(k);
+         if(ObjectFind(0, nmP) < 0)
+           {
+            ObjectCreate(0, nmP, OBJ_TEXT, 0, g_ewLadT[i][k], g_ewLadP[i][k]);
+            ObjectSetInteger(0, nmP, OBJPROP_SELECTABLE, false);
+            ObjectSetInteger(0, nmP, OBJPROP_HIDDEN,     true);
+            ObjectSetInteger(0, nmP, OBJPROP_BACK,       false);
+            ObjectSetString (0, nmP, OBJPROP_FONT,       "Arial");
+            ObjectSetInteger(0, nmP, OBJPROP_FONTSIZE,   9);
+           }
+         ObjectSetString (0, nmP, OBJPROP_TEXT,   g_tfLabel[i] + " " + EwMk(k));
+         ObjectSetInteger(0, nmP, OBJPROP_COLOR,  cl);
+         ObjectSetInteger(0, nmP, OBJPROP_ANCHOR, isTop ? ANCHOR_LOWER : ANCHOR_UPPER);
+         ObjectSetInteger(0, nmP, OBJPROP_TIME,   0, g_ewLadT[i][k]);
+         ObjectSetDouble (0, nmP, OBJPROP_PRICE,  0, g_ewLadP[i][k]);
+         ObjectSetString (0, nmP, OBJPROP_TOOLTIP, g_tfLabel[i] + " " + (up ? "TANG" : "GIAM") + " diem " + EwMk(k) + " @ " + DoubleToString(g_ewLadP[i][k], _Digits));
+         if(k >= 1)
+           {
+            const string nmS = SPM_PFX + "ELSG_" + IntegerToString(i) + "_" + IntegerToString(k);
+            if(ObjectFind(0, nmS) < 0)
+              {
+               ObjectCreate(0, nmS, OBJ_TREND, 0, g_ewLadT[i][k - 1], g_ewLadP[i][k - 1], g_ewLadT[i][k], g_ewLadP[i][k]);
+               ObjectSetInteger(0, nmS, OBJPROP_RAY_RIGHT,  false);
+               ObjectSetInteger(0, nmS, OBJPROP_STYLE,      STYLE_DOT);
+               ObjectSetInteger(0, nmS, OBJPROP_WIDTH,      1);
+               ObjectSetInteger(0, nmS, OBJPROP_SELECTABLE, false);
+               ObjectSetInteger(0, nmS, OBJPROP_HIDDEN,     true);
+               ObjectSetInteger(0, nmS, OBJPROP_BACK,       true);
+              }
+            ObjectSetInteger(0, nmS, OBJPROP_COLOR, cl);
+            ObjectSetInteger(0, nmS, OBJPROP_TIME,  0, g_ewLadT[i][k - 1]);
+            ObjectSetDouble (0, nmS, OBJPROP_PRICE, 0, g_ewLadP[i][k - 1]);
+            ObjectSetInteger(0, nmS, OBJPROP_TIME,  1, g_ewLadT[i][k]);
+            ObjectSetDouble (0, nmS, OBJPROP_PRICE, 1, g_ewLadP[i][k]);
+           }
+         cnt = k + 1;
+        }
+     }
+   for(int k = cnt; k <= MathMax(nPrev - 1, EW_MAXLEG); k++)   // xoa phan thua (song ngan lai / khung het song)
+     {
+      ObjectDelete(0, SPM_PFX + "ELPT_" + IntegerToString(i) + "_" + IntegerToString(k));
+      ObjectDelete(0, SPM_PFX + "ELSG_" + IntegerToString(i) + "_" + IntegerToString(k));
+     }
+   return cnt;
   }
 
 //--- [SUA ELLIOTT-09] MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), VE TREN CHART GAN VOI THANG GIA: moi khung 1 nhan OBJ_TEXT dat DUNG TAI GIA cua moc
@@ -18287,6 +18372,9 @@ void EwLadderDraw()
       return;
      }
    EwRefresh();
+   static int s_nPts[14];
+   for(int pi = 0; pi < 14; pi++)
+      s_nPts[pi] = EwPointsDraw(pi, s_nPts[pi]);
    const datetime t0 = iTime(_Symbol, _Period, 0);
    const int      ps = PeriodSeconds(_Period);
    if(t0 <= 0 || ps <= 0)
