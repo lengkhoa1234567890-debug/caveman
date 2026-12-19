@@ -6,7 +6,7 @@
 //  14 khung: 1m, 5m, 15m, 30m, 1h, 2h, 3h, 4h, 6h, 8h, 12h, 1d, 1w, 1nm. Nguon du lieu: 1m..2h dung nen 1 phut, 3h..12h nen 5 phut, 1d nen 60 phut, 1w nen 240 phut, 1nm nen ngay.
 //  Khung co it hon 40 nen RV1 da dong (thuong 1w, 1nm, tuy goi TradingView) -> ghi o dong cuoi "chua du du lieu".
 // ============================================================================
-indicator("RV1 Elliott Table", shorttitle = "RV1 EW", overlay = true)
+indicator("RV1 Elliott Table", shorttitle = "RV1 EW", overlay = true, max_labels_count = 500, max_lines_count = 500)
 
 ccPe = input.int(9, "Chu ky Pe (EMA PP = RSI)", minval = 2, group = "=== Bang song Elliott 5 + ABC (PP RV1 + RSI) theo tung khung ===")
 
@@ -45,6 +45,8 @@ type EwRes
     float rsiNow            // RSI hien tai cua chuoi PP-RV1
     array<float> px         // gia THAT (PP-RV1) cua diem 0..wave
     array<float> rs         // RSI THAT tai diem 0..wave (-1 = chua du nen de tinh RSI)
+    array<int>   ix         // vi tri (chi so chuoi, 0 = CU NHAT) cua diem 0..wave
+    array<float> tm         // THOI GIAN (ms) cua diem 0..wave (ghi o vong lap chinh tu chuoi thoi gian cua ewSrc)
 
 // ZigZag tren p[0..n-1] (0 = CU NHAT): tra [vi tri, gia, loai (+1 dinh / -1 day)]; diem cuoi = cuc tri DANG CHAY; mang rong = khong du bien do.
 ewZigZag(array<float> p, int n, float thr) =>
@@ -284,11 +286,12 @@ ewTryT(array<float> p, array<float> r, int n, int pe, float thr, float rng, floa
             for i = 0 to legs
                 array.set(best.px, i, array.get(zv, sx + i))
                 array.set(best.rs, i, array.get(rv, i) ? array.get(r, array.get(zi, sx + i)) : -1.0)
+                array.set(best.ix, i, array.get(zi, sx + i))
     best
 
 // p[0..n-1] = chuoi PP-RV1 (0 = CU NHAT), r[] = RSI cung chieu. Tra EwRes (ok = true khi co mau song ro rang).
 ewAnalyze(array<float> p, array<float> r, int n, int pe) =>
-    EwRes res = EwRes.new(false, 0, 0, 0, 0, 0, na, array.new_float(9, na), array.new_float(9, na))
+    EwRes res = EwRes.new(false, 0, 0, 0, 0, 0, na, array.new_float(9, na), array.new_float(9, na), array.new_int(9, 0), array.new_float(9, na))
     if n >= pe + 12 and n <= EW_MAXN
         float mx  = array.max(p)
         float mn  = array.min(p)
@@ -356,16 +359,27 @@ ewSrc(string tfs) =>
         hhB := math.max(hhB, v)
         llB := math.min(llB, v)
     var array<float> pp = array.new_float()
+    var array<float> tm = array.new_float()            // thoi diem (ms, giua nen khung) cua tung nen RV1 da dong, cung chi so voi pp
+    var float tOB  = na                                // thoi diem mo nen khung dang chay
+    var float half = timeframe.in_seconds(tfs) * 500.0
+    float tOP = tOB
+    if chg or na(tOB)
+        tOB := time
     var array<int>   lt = array.new_int(1, 0)        // thoi diem nen da nap -> khong nap trung khi nen cuoi cap nhat nhieu tick
     if chg and not na(v[1]) and not na(hhP) and not na(llP) and array.get(lt, 0) != time
         array.set(lt, 0, time)
         array.push(pp, (hhP + llP + 2.0 * v[1]) / 4.0)
+        array.push(tm, nz(tOP, time) + half)
         if array.size(pp) > EW_PTS
             array.shift(pp)
+            array.shift(tm)
     array<float> out = na
     if bar_index == last_bar_index
         out := array.copy(pp)
         array.push(out, (hhB + llB + 2.0 * v) / 4.0)
+        array<float> tc = array.copy(tm)
+        array.push(tc, tOB + half)
+        array.concat(out, tc)                          // [PP 0..n-1 | thoi gian 0..n-1]
     out
 
 array<float> ewA_1m  = request.security(syminfo.tickerid, "1", ewSrc("1"))
@@ -446,6 +460,7 @@ ewMk(int k) =>
 
 var table ewTbl = na
 var array<label> ewLbls = array.new<label>()
+var array<line>  ewLns  = array.new<line>()
 float ewAtr = ta.atr(14)
 varip int ewBestPrev = -2
 
@@ -466,11 +481,13 @@ if (ewOn or ewLadOn) and barstate.islast
     array<int>   lowI  = array.new_int()        // khung thieu du lieu (< EW_MINPTS nen RV1 da dong)
     for i = 0 to 13
         array<float> a0 = ewArrOf(i)
-        bool has = not na(a0) and array.size(a0) > EW_MINPTS
+        int  nA  = na(a0) ? 0 : array.size(a0) / 2
+        bool has = nA > EW_MINPTS
         if has
+            array<float> pa0 = array.slice(a0, 0, nA)
             for k = 0 to 8
                 if k == 8 or ewScanOn
-                    EwRes rr = ewRunPe(a0, k < 8 ? array.get(ewPes, k) : ccPe)
+                    EwRes rr = ewRunPe(pa0, k < 8 ? array.get(ewPes, k) : ccPe)
                     if rr.ok
                         if k < 8
                             array.set(cntK, k, array.get(cntK, k) + 1)
@@ -478,6 +495,8 @@ if (ewOn or ewLadOn) and barstate.islast
                         else
                             curCnt += 1
                             curScr += rr.wave
+                            for q = 0 to rr.wave
+                                array.set(rr.tm, q, array.get(a0, nA + array.get(rr.ix, q)))
                             array.push(showI, i)
                             array.push(showR, rr)
         else
@@ -576,6 +595,8 @@ if (ewOn or ewLadOn) and barstate.islast
     //     Cac moc gan gia nhau (< 0.5 ATR) xep so le sang phai de khong de len nhau. Xanh = TANG, do = GIAM; re chuot = chu giai.
     while array.size(ewLbls) > 0
         label.delete(array.pop(ewLbls))
+    while array.size(ewLns) > 0
+        line.delete(array.pop(ewLns))
     if ewLadOn and nShow > 0
         array<float> usedP = array.new_float()
         for j = 0 to nShow - 1
@@ -593,9 +614,23 @@ if (ewOn or ewLadOn) and barstate.islast
             bool toTop = (nxm % 2 == 1) == upL
             string lt = array.get(eNm, array.get(showI, j)) + (upL ? " TANG " : " GIAM ") + ewMk(rl.wave) + " " + (toTop ? "↑" : "↓") + ewMk(nxm) + " " + (nxm <= 5 ? "S" : "") + ewMk(nxm) + " " + ewNextRsi(upL, nxm, rl.wave >= 3 ? array.get(rl.rs, 3) : -1.0, rl.wave >= 5 ? array.get(rl.rs, 5) : -1.0)
             array.push(ewLbls, label.new(bar_index + 2 + slot * 7, lp, lt, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.black, 30), textcolor = upL ? cUp : cDn, size = ewSize, tooltip = (upL ? "TANG " : "GIAM ") + ewStepName(rl.wave) + ": " + ewMeaning(rl.dir, rl.wave) + " | Gia " + ewPriceRule(rl.dir, rl.wave, rl.px) + " | RSI nay " + str.tostring(math.round(rl.rsiNow))))
+            // [SUA ELLIOTT-PINE-04] TUNG MOC da hoan thanh (0..moc hien tai): nhan "<khung> <moc>" tai (THOI GIAN, GIA) cua diem do + doan noi (dung xloc.bar_time nen dich theo chart, khong phu thuoc khung chart)
+            color cj = upL ? cUp : cDn
+            for k = 0 to rl.wave
+                float tk = math.min(array.get(rl.tm, k), time)
+                float pk = array.get(rl.px, k)
+                if not na(tk) and not na(pk)
+                    bool isTop = (k % 2 == 1) == upL
+                    array.push(ewLbls, label.new(int(tk), pk, array.get(eNm, array.get(showI, j)) + " " + ewMk(k), xloc = xloc.bar_time, style = isTop ? label.style_label_down : label.style_label_up, color = color.new(color.black, 100), textcolor = cj, size = ewSize))
+                    if k > 0
+                        float tq = math.min(array.get(rl.tm, k - 1), time)
+                        if not na(tq)
+                            array.push(ewLns, line.new(int(tq), array.get(rl.px, k - 1), int(tk), pk, xloc = xloc.bar_time, color = cj, style = line.style_dotted, width = 1))
 else if barstate.islast
     if not na(ewTbl)
         table.delete(ewTbl)
         ewTbl := na
     while array.size(ewLbls) > 0
         label.delete(array.pop(ewLbls))
+    while array.size(ewLns) > 0
+        line.delete(array.pop(ewLns))
