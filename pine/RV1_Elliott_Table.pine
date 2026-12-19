@@ -23,8 +23,7 @@ var string gEw = "=== Bang song Elliott 5 + ABC (PP RV1 + RSI) theo tung khung =
 ewOn      = input.bool(true, "Hien bang song Elliott 5 + ABC theo tung khung (chi khung co song ro rang)", group = gEw)
 ewPos     = input.string(position.bottom_left, "Vi tri bang Elliott (chon vi tri KHONG trung bang khac: moi vi tri chi 1 bang)", options = [position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group = gEw)
 ewSize    = input.string(size.small, "Co chu bang Elliott", options = [size.tiny, size.small, size.normal, size.large], group = gEw)
-ewLadOn   = input.bool(true, "Hien THANG MOC Elliott (dang '<khung> <moc> <huong><moc tiep theo>', moi khung co song 1 dong)", group = gEw)
-ewLadPos  = input.string(position.top_right, "Vi tri thang moc Elliott (khac vi tri bang Elliott)", options = [position.top_left, position.top_center, position.top_right, position.middle_left, position.middle_center, position.middle_right, position.bottom_left, position.bottom_center, position.bottom_right], group = gEw)
+ewLadOn   = input.bool(true, "Ve MOC song Elliott tren chart, GAN VOI THANG GIA (nhan o dung muc gia cua moc, dang '<khung> <moc> <huong><moc tiep theo>', moi khung co song 1 nhan)", group = gEw)
 ewScanOn  = input.bool(true, "Quet 8 Pe (9, 14, 21, 26, 28, 30, 36, 40) de goi y Pe co nhieu khung co song nhat", group = gEw)
 ewAlertOn = input.bool(false, "Alert khi Pe tot nhat doi sang Pe khac Pe dang dung (can tao alert cho indicator, chon 'Any alert() function call')", group = gEw)
 
@@ -427,7 +426,8 @@ ewMk(int k) =>
     k == 6 ? "A" : (k == 7 ? "B" : (k == 8 ? "C" : str.tostring(k)))
 
 var table ewTbl = na
-var table ewLad = na
+var array<label> ewLbls = array.new<label>()
+float ewAtr = ta.atr(14)
 varip int ewBestPrev = -2
 
 if (ewOn or ewLadOn) and barstate.islast
@@ -552,28 +552,31 @@ if (ewOn or ewLadOn) and barstate.islast
                 lowTx += (j > 0 ? ", " : "") + array.get(eNm, array.get(lowI, j))
             table.cell(ewTbl, 0, nRows - 1, lowTx, text_color = cHd, text_size = ewSize, text_halign = text.align_left)
             table.merge_cells(ewTbl, 0, nRows - 1, 5, nRows - 1)
-    // (3) THANG MOC: 1 dong / khung co song theo Pe dang dung: "<khung> <moc> <huong><moc tiep theo>", vd "15m 3 ↓4" = khung 15m dang o moc 3, buoc ke tiep di XUONG toi moc 4.
-    //     Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc; sau C la moc 1 (chu ky moi). Xanh = TANG, do = GIAM; re chuot = chu giai.
-    if not ewLadOn and not na(ewLad)
-        table.delete(ewLad)
-        ewLad := na
-    if ewLadOn
-        if not na(ewLad)
-            table.delete(ewLad)
-        ewLad := table.new(ewLadPos, 1, math.max(1, nShow), bgcolor = color.new(color.black, 25), border_width = 1, border_color = color.new(color.gray, 60))
-        if nShow == 0
-            table.cell(ewLad, 0, 0, "Elliott: chua khung nao co song", text_color = cHd, text_size = ewSize, text_halign = text.align_left)
-        else
-            for j = 0 to nShow - 1
-                EwRes rl = array.get(showR, j)
-                int  nxm = rl.wave >= 8 ? 1 : rl.wave + 1
-                bool upL = rl.dir > 0
-                bool toTop = (nxm % 2 == 1) == upL
-                table.cell(ewLad, 0, j, array.get(eNm, array.get(showI, j)) + " " + ewMk(rl.wave) + " " + (toTop ? "↑" : "↓") + ewMk(nxm), text_color = upL ? cUp : cDn, text_size = ewSize, text_halign = text.align_left, tooltip = (upL ? "TANG " : "GIAM ") + ewStepName(rl.wave) + ": " + ewMeaning(rl.dir, rl.wave) + " | Gia " + ewPriceRule(rl.dir, rl.wave, rl.px) + " | RSI nay " + str.tostring(math.round(rl.rsiNow)))
+    // (3) MOC song tren chart, GAN VOI THANG GIA: moi khung co song (theo Pe dang dung) 1 nhan dat dung tai GIA cua moc dang o (gia PP-RV1 EMA cua diem do, cung don vi voi thang gia chart nen keo gian thang gia thi nhan di theo), ben phai nen cuoi.
+    //     Nhan: "<khung> <moc> <huong><moc tiep theo>", vd "15m 3 ↓4" = khung 15m dang o moc 3, buoc ke tiep di XUONG toi moc 4. Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc; sau C la moc 1.
+    //     Cac moc gan gia nhau (< 0.5 ATR) xep so le sang phai de khong de len nhau. Xanh = TANG, do = GIAM; re chuot = chu giai.
+    while array.size(ewLbls) > 0
+        label.delete(array.pop(ewLbls))
+    if ewLadOn and nShow > 0
+        array<float> usedP = array.new_float()
+        for j = 0 to nShow - 1
+            EwRes rl = array.get(showR, j)
+            float lp = array.get(rl.px, rl.wave)
+            int slot = 0
+            int nu = array.size(usedP)
+            if nu > 0
+                for u = 0 to nu - 1
+                    if math.abs(lp - array.get(usedP, u)) < nz(ewAtr, 0.0) * 0.5
+                        slot += 1
+            array.push(usedP, lp)
+            int  nxm = rl.wave >= 8 ? 1 : rl.wave + 1
+            bool upL = rl.dir > 0
+            bool toTop = (nxm % 2 == 1) == upL
+            string lt = array.get(eNm, array.get(showI, j)) + " " + ewMk(rl.wave) + " " + (toTop ? "↑" : "↓") + ewMk(nxm)
+            array.push(ewLbls, label.new(bar_index + 2 + slot * 7, lp, lt, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.black, 30), textcolor = upL ? cUp : cDn, size = ewSize, tooltip = (upL ? "TANG " : "GIAM ") + ewStepName(rl.wave) + ": " + ewMeaning(rl.dir, rl.wave) + " | Gia " + ewPriceRule(rl.dir, rl.wave, rl.px) + " | RSI nay " + str.tostring(math.round(rl.rsiNow))))
 else if barstate.islast
     if not na(ewTbl)
         table.delete(ewTbl)
         ewTbl := na
-    if not na(ewLad)
-        table.delete(ewLad)
-        ewLad := na
+    while array.size(ewLbls) > 0
+        label.delete(array.pop(ewLbls))
