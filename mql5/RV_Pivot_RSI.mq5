@@ -22,13 +22,12 @@
 //|     TenMuc = moi nen lay muc co EMA gan gia dong cua nhat (mac    |
 //|     dinh, nhu cu); BangUI = RSI cua RV1|RV2 tinh THEO MUC DANG    |
 //|     CHON o bang (nhan hien ten muc do). Bam muc / nut -> tinh lai.|
-//|   - [SUA TS-01] Nguon Ts: RSI cua EMA Pivot tren "NEN Ts" = chuoi    |
-//|     Tenkan-sen dong vai nen gia (nhu nhan / thang Ts cua           |
-//|     AutoPositionTool_UI): Tenkan-sen T[k] = (max High + min Low cua|
-//|     InpTenkanPeriod nen k-8..k) / 2; nen Ts cua diem j: Close =    |
-//|     T[j-1], Open = T[j-2], High / Low = max / min(Open, Close);    |
-//|     muc Woodie -> EMA(InpPivotEma) -> RSI(InpRsiPeriod). <TenMuc>  |
-//|     = muc co EMA gan Tenkan-sen HIEN TAI nhat. Khong co <diffavg>. |
+//|   - [SUA TS-01] Nguon Ts: RSI Wilder (InpRsiPeriod) cua CHINH gia tri |
+//|     Tenkan-sen T[k] = (max High + min Low cua InpTenkanPeriod nen    |
+//|     k-8..k) / 2 cua khung tinh (KHONG qua muc Woodie / EMA Pivot).   |
+//|     Diem cuoi dung Tenkan-sen cua nen dang chay, cap nhat theo tick. |
+//|     Nhan cuoi duong ghi "Ts:<RSI>"; nut chon muc Pivot / TenMuc va   |
+//|     <diffavg> khong ap dung. Duong gia = chinh duong Tenkan-sen.     |
 //|   - [SUA TS-01] Ve DUONG TENKAN-SEN cua khung tinh len cua so chinh|
 //|     (bac thang: moi nen khung tinh 1 doan ngang), cap nhat theo    |
 //|     tick (InpTsLine).                                              |
@@ -138,14 +137,14 @@ enum ENUM_RV_SRC
    SRC_RV1   = 0,   // RV1
    SRC_RV2   = 1,   // RV2 (EMA cua RV1)
    SRC_PRICE = 2,   // Gia: RSI cua EMA Pivot tren GIA (= <TenMuc>:<RSI> cua tool, khong dung RV)
-   SRC_TENKAN = 3   // [SUA TS-01] Ts: RSI cua EMA Pivot tren "nen Ts" (chuoi Tenkan-sen dong vai nen gia, = thang Ts cua AutoPositionTool_UI)
+   SRC_TENKAN = 3   // [SUA TS-01] Ts: RSI cua CHINH gia tri Tenkan-sen cua khung tinh (khong qua muc Woodie / EMA Pivot)
   };
 
 input group "=== Nguon RSI ==="
 input ENUM_RV_SRC InpSrc        = SRC_RV1;   // RSI cua RV1 / RV2 / EMA Pivot cua gia / Tenkan-sen (Ts) (mac dinh RV1 = khop thang nut RV1 cua AutoPositionTool_UI)
 input int         InpRv2Ema     = 5;         // Chu ky EMA ra RV2 (chi dung khi nguon = RV2)
 input int         InpPivotEma   = 9;         // Chu ky EMA ap len chuoi muc Pivot (= Pe cua AutoPositionTool_UI, mac dinh 9)
-input int         InpTenkanPeriod = 9;       // [SUA TS-01] Chu ky Tenkan-sen (so nen; nguon Ts + duong Tenkan-sen)
+input int         InpTenkanPeriod = 9;       // [SUA TS-01] Chu ky Tenkan-sen (so nen; nguon Ts: RSI cua chinh Tenkan-sen + duong Tenkan-sen)
 input int         InpRsiPeriod  = 9;         // Chu ky RSI (Wilder) (= Pe cua AutoPositionTool_UI, mac dinh 9)
 
 input group "=== Du lieu ==="
@@ -290,6 +289,9 @@ double   g_lvEmaLive[19];       // EMA muc (nen RV1 dang chay) theo tick, do Liv
 string   g_mnPrefix = "";
 double   g_ten[];               // [SUA TS-01] Tenkan-sen T[k] theo nen khung tinh (k = chi so nen khung tinh, 0 = cu nhat; 0 = chua du nen)
 string   g_tsPrefix = "";
+bool     g_tsOk   = false;      // [SUA TS-01] co trang thai RSI Wilder truoc diem cuoi cua chuoi Tenkan-sen (cap nhat RSI theo tick)
+double   g_tsAg = 0.0, g_tsAl = 0.0, g_tsPrev = 0.0;   //   avgGain / avgLoss / Tenkan-sen cua diem ngay truoc diem cuoi
+string   LvName(const int lvl);   // khai bao truoc: than ham nam o duoi (ten muc hien thi; nguon Ts -> "Ts")
 double   g_ewP[], g_ewR[];      // [SUA EW-01] chuoi EMA Pivot / RSI (chrono, 0 = cu nhat) cua muc g_ewLvl dung dem song Elliott
 int      g_ewN   = 0;           //   so diem cua chuoi
 int      g_ewJ0  = 0;           //   chi so nen KHUNG TINH (g_tT[]) cua diem 0 cua chuoi
@@ -948,7 +950,7 @@ void UpdateLabel(const datetime t, const int j)
    if(sw < 0)
       return;
 
-   string s = g_lvlName[g_lvlV[j]] + ":" + IntegerToString((int)MathRound(g_rsiV[j]));
+   string s = LvName(g_lvlV[j]) + ":" + IntegerToString((int)MathRound(g_rsiV[j]));
    s += " " + DiffLabelStr(g_lvlV[j]);   // <diffhol> <diffavg>/<diffavg2>
    string tail = "";
    if(g_dirV[j] != 0)
@@ -1032,7 +1034,7 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
       js = w0;                                  // khong can RV: chi can nen gia
    else
       if(InpSrc == SRC_TENKAN)
-         js = MathMax(w0, tp + 1);              // [SUA TS-01] nen Ts cua diem j can T[j-1], T[j-2] (T hop le tu k = tp - 1)
+         js = MathMax(w0, tp);                  // [SUA TS-01] T[k] hop le tu k = tp - 1
       else
       if(InpSrc == SRC_RV1)
          js = MathMax(w0, jv + 1);
@@ -1120,20 +1122,19 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
 
       if(InpSrc == SRC_TENKAN)
         {
-         // [SUA TS-01] "nen Ts" cua diem j: Close = T[j-1], Open = T[j-2], High / Low = max / min(Open, Close) (= IchiTsLvlAll() cua AutoPositionTool_UI)
+         // [SUA TS-01] RSI Wilder cua CHINH Tenkan-sen T[j] (diem cuoi = nen khung tinh dang chay); cung gia tri cho ca 19 muc
          for(int i = 0; i < m; i++)
-           {
-            const int j = js + i;
-            const double cB = g_ten[j - 1];
-            const double pB = g_ten[j - 2];
-            arr[i] = WoodieLevel(lvl, MathMax(cB, pB), MathMin(cB, pB), cB);
-           }
-         CalcEma(arr, m, InpPivotEma, ema);
-         CalcRsi(ema, m, InpRsiPeriod, rsi);
+            arr[i] = g_ten[js + i];
+         CalcRsi(arr, m, InpRsiPeriod, rsi);
          for(int i = 0; i < m; i++)
            {
             rRsi[lvl * m + i] = rsi[i];
-            rEma[lvl * m + i] = ema[i];
+            rEma[lvl * m + i] = arr[i];
+           }
+         if(lvl == 0)
+           {
+            g_tsOk   = (m >= 3) && RsiStateBefore(arr, m, InpRsiPeriod, g_tsAg, g_tsAl);
+            g_tsPrev = arr[m - 2];
            }
          continue;
         }
@@ -1238,12 +1239,10 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
       const double px = close[j];
 
       int best = 0;
-      const double refPx = (InpSrc == SRC_TENKAN && g_ten[j] > 0.0) ? g_ten[j] : px;   // [SUA TS-01] nguon Ts: <TenMuc> = muc gan Tenkan-sen nhat
-      const bool   tsSel = (InpSrc == SRC_TENKAN);
-      double bd = MathAbs(refPx - (tsSel ? rEma[i] : pEma[i]));
+      double bd = MathAbs(px - pEma[i]);
       for(int lvl = 1; lvl < 19; lvl++)
         {
-         double d = MathAbs(refPx - (tsSel ? rEma[lvl * m + i] : pEma[lvl * m + i]));
+         double d = MathAbs(px - pEma[lvl * m + i]);
          if(d < bd)
            {
             bd = d;
@@ -1252,6 +1251,8 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
         }
       if(g_pvFollowUI)
          best = g_pvSel;   // "BangUI": RSI / nhan theo MUC DANG CHON o bang (khong theo muc gan gia)
+      if(InpSrc == SRC_TENKAN)
+         best = 0;         // [SUA TS-01] nguon Ts khong co muc Pivot
 
       bool vaOk = false;
       if(i >= hide || j == N - 1)
@@ -1264,8 +1265,6 @@ bool FullCalc(const int N, const datetime &time[], const double &high[], const d
             g_cLvlVal[lvl] = pEma[lvl * m + i];
             g_cLvlRsi[lvl] = rRsi[lvl * m + i];
             g_cLvEma[lvl]  = rEma[lvl * m + i];                                  // [SUA TS-01]
-            if(tsSel)
-               g_cLvlVal[lvl] = rEma[lvl * m + i];                               // nguon Ts: <TenMuc> chon theo EMA muc cua nen Ts
             g_cPvD[lvl]    = (i >= 1) ? pEma[lvl * m + i] - pEma[lvl * m + i - 1] : 0.0;   // Pivot[0] - Pivot[1] (GIA)
            }
          g_cVaOk = vaOk;
@@ -1446,6 +1445,34 @@ double TenkanNow()
       if(l < tl) tl = l;
      }
    return (th + tl) / 2.0;
+  }
+
+//--- [SUA TS-01] nguon Ts: RSI diem cuoi theo tick tu Tenkan-sen HIEN TAI (Wilder, tiep tu trang thai g_tsAg / g_tsAl)
+void TsRsiLive()
+  {
+   if(InpSrc != SRC_TENKAN || !g_tsOk)
+      return;
+   const double tn = TenkanNow();
+   if(!(tn > 0.0))
+      return;
+   const int    p  = MathMax(1, InpRsiPeriod);
+   const double d  = tn - g_tsPrev;
+   const double g  = (d > 0.0) ? d : 0.0;
+   const double l  = (d < 0.0) ? -d : 0.0;
+   const double ag = (g_tsAg * (p - 1) + g) / p;
+   const double al = (g_tsAl * (p - 1) + l) / p;
+   const double r  = (al == 0.0) ? 100.0 : 100.0 - 100.0 / (1.0 + ag / al);
+   for(int lvl = 0; lvl < 19; lvl++)
+     {
+      g_cLvlRsi[lvl] = r;
+      g_cLvEma[lvl]  = tn;
+     }
+  }
+
+//--- ten muc hien thi: nguon Ts khong co muc Pivot -> "Ts"
+string LvName(const int lvl)
+  {
+   return (InpSrc == SRC_TENKAN) ? "Ts" : g_lvlName[lvl];
   }
 
 //+------------------------------------------------------------------+
@@ -1877,7 +1904,7 @@ void EwDraw()
    if(!InpEwShow || g_ewN < 20 || g_ewJ0 < 0 || ArraySize(g_tT) < g_nCalc || g_nCalc < 1)
       return;
    const string nmSrc = (InpSrc == SRC_RV1 ? "RV1" : (InpSrc == SRC_RV2 ? "RV2" : (InpSrc == SRC_PRICE ? "Gia" : "Ts")));
-   const string ctx = nmSrc + " " + EnumToString(g_tf) + " " + g_lvlName[g_ewLvl];
+   const string ctx = nmSrc + " " + EnumToString(g_tf) + " " + LvName(g_ewLvl);
    SEwRes res;
    if(!EwAnalyze(g_ewP, g_ewR, g_ewN, MathMax(1, InpRsiPeriod), res))
      {
@@ -2101,19 +2128,13 @@ void TickUpdate(const int Nc, const datetime &ct[], const double &close[])
       return;
    const double px = close[Nc - 1];
    LiveRsiUpdate();   // [SUA RVMATCH-01]
-   double refPx = px;
-   if(InpSrc == SRC_TENKAN)
-     {
-      const double tn = TenkanNow();   // [SUA TS-01] <TenMuc> = muc gan Tenkan-sen HIEN TAI nhat
-      if(tn > 0.0)
-         refPx = tn;
-     }
+   TsRsiLive();       // [SUA TS-01]
 
    int best = 0;
-   double bd = MathAbs(refPx - g_cLvlVal[0]);
+   double bd = MathAbs(px - g_cLvlVal[0]);
    for(int lvl = 1; lvl < 19; lvl++)
      {
-      double d = MathAbs(refPx - g_cLvlVal[lvl]);
+      double d = MathAbs(px - g_cLvlVal[lvl]);
       if(d < bd)
         {
          bd = d;
@@ -2122,6 +2143,8 @@ void TickUpdate(const int Nc, const datetime &ct[], const double &close[])
      }
    if(g_pvFollowUI)
       best = g_pvSel;   // "BangUI": muc dang chon o bang
+   if(InpSrc == SRC_TENKAN)
+      best = 0;         // [SUA TS-01]
    int dir;
    double impct, lvn;
    Classify(px, g_cVaOk, g_cVah, g_cVal, g_cZLo, g_cZHi, g_cZn, dir, impct, lvn);
