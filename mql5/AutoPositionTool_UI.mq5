@@ -18064,6 +18064,8 @@ bool   g_ewLadOk  [14];
 int    g_ewLadDir [14];
 int    g_ewLadWave[14];
 double g_ewLadPx  [14];   // gia (PP-RV1 EMA) cua moc dang o
+double g_ewLadRs3 [14];   // RSI THAT tai moc 3 / moc 5 (-1 = chua co): dung cho moc RSI "phan ky" cua moc 5 / B
+double g_ewLadRs5 [14];
 string g_ewLadTip [14];
 
 void EwBuild()
@@ -18188,6 +18190,8 @@ void EwBuild()
       g_ewLadDir [i] = res.dir;
       g_ewLadWave[i] = w;
       g_ewLadPx  [i] = res.px[w];
+      g_ewLadRs3 [i] = (w >= 3) ? res.rs[3] : -1.0;
+      g_ewLadRs5 [i] = (w >= 5) ? res.rs[5] : -1.0;
       g_ewRows[row] = EwTrim(g_tfLabel[i] + " " + (up ? "TANG " : "GIAM ") + EwStepName(w) + " " + EwMeaning(res.dir, w)
                            + " | Gia " + EwPriceRule(res.dir, w, res.px, _Digits), 62);
       string t = "RSI: " + EwRsiRule(res.dir, w) + " | nay " + IntegerToString((int)MathRound(res.rsiNow)) + " (";
@@ -18249,6 +18253,22 @@ string EwMk(const int k)
    return IntegerToString(k);
   }
 
+//--- [SUA ELLIOTT-10] moc RSI THUONG GAP cua moc tiep theo nx (1..8; song GIAM lat chieu: RSI that = 100 - RSI song TANG): 1 > 60 | 2 40-50 | 3 > 70 | 4 > 50 | 5 < RSI moc 3 (phan ky am) | A < 50 | B < RSI moc 5 | C < 40
+string EwNextRsi(const bool up, const int nx, const double r3, const double r5)
+  {
+   switch(nx)
+     {
+      case 1: return up ? ">60" : "<40";
+      case 2: return up ? "40-50" : "50-60";
+      case 3: return up ? ">70" : "<30";
+      case 4: return up ? ">50" : "<50";
+      case 5: return (up ? "<" : ">") + ((r3 >= 0.0) ? IntegerToString((int)MathRound(r3)) : "S3");
+      case 6: return up ? "<50" : ">50";
+      case 7: return (up ? "<" : ">") + ((r5 >= 0.0) ? IntegerToString((int)MathRound(r5)) : "S5");
+     }
+   return up ? "<40" : ">60";
+  }
+
 void EwLadderDelete()
   {
    ObjectsDeleteAll(0, SPM_PFX + "ELAD_");
@@ -18256,7 +18276,7 @@ void EwLadderDelete()
 
 //--- [SUA ELLIOTT-09] MOC song Elliott cua cac khung dang co song ro rang (theo Pe DANG DUNG, cung ket qua bang Elliott), VE TREN CHART GAN VOI THANG GIA: moi khung 1 nhan OBJ_TEXT dat DUNG TAI GIA cua moc
 //    dang o (gia PP-RV1 EMA cua diem do, cung don vi thang gia chart -> keo / gian thang gia thi nhan di theo), ngay ben phai nen cuoi (can chart co le phai: nut "Chart shift" cua MT5).
-//    Nhan: "<khung> <TANG|GIAM> <moc> <huong><moc tiep theo>"  vd "15m TANG 3 ↓4" = khung 15m, song Elliott TANG, dang o moc 3 (song 3), buoc ke tiep di XUONG toi moc 4.
+//    Nhan: "<khung> <TANG|GIAM> <moc> <huong><moc tiep theo> <moc tiep theo kieu S3> <RSI cua moc tiep theo>"  vd "15m TANG 3 ↓4 S4 >50" = khung 15m, song TANG, dang o moc 3, buoc ke tiep di XUONG toi moc 4, RSI o moc 4 thuong > 50 (EwNextRsi()).
 //    Moc: 1 2 3 4 5 A B C; sau C la 1 (chu ky moi). Huong cua buoc ke tiep (song TANG): toi moc le (1 3 5 B) = len, toi moc chan (2 4 A C) = xuong; song GIAM dao nguoc.
 //    Cac moc cach nhau duoi 1 dong chu (tinh theo pixel cua thang gia hien tai) xep so le sang phai de khong de len nhau. Xanh = Elliott TANG, do = GIAM; re chuot vao nhan = chu giai day du. Tat bang InpShowElliottLadder.
 void EwLadderDraw()
@@ -18288,7 +18308,8 @@ void EwLadderDraw()
       const int  nx  = (w >= 8) ? 1 : w + 1;
       const bool up  = (g_ewLadDir[i] > 0);
       const bool toTop = ((nx % 2) == 1) == up;                 // toi dinh (len) ?
-      const string tx = g_tfLabel[i] + (up ? " TANG " : " GIAM ") + EwMk(w) + " " + ShortToString(toTop ? 0x2191 : 0x2193) + EwMk(nx);
+      const string tx = g_tfLabel[i] + (up ? " TANG " : " GIAM ") + EwMk(w) + " " + ShortToString(toTop ? 0x2191 : 0x2193) + EwMk(nx)
+                       + " " + ((nx <= 5) ? "S" : "") + EwMk(nx) + " " + EwNextRsi(up, nx, g_ewLadRs3[i], g_ewLadRs5[i]);   // [SUA ELLIOTT-10] + moc RSI cua moc tiep theo
       const color  cl = up ? C'80,220,120' : C'255,110,110';
       const double px = g_ewLadPx[i];
       int slot = 0;

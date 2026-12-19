@@ -421,6 +421,25 @@ ewRsiRule(int dr, int wave) =>
 ewPtName(int i) =>
     i == 6 ? "A" : (i == 7 ? "B" : (i == 8 ? "C" : "s" + str.tostring(i)))
 
+// moc RSI THUONG GAP cua moc tiep theo nx (1..8; song GIAM lat chieu: RSI that = 100 - RSI song TANG): 1 > 60 | 2 40-50 | 3 > 70 | 4 > 50 | 5 < RSI moc 3 (phan ky am) | A < 50 | B < RSI moc 5 | C < 40. r3 / r5 = RSI that tai moc 3 / 5 (< 0 = chua co)
+ewNextRsi(bool up, int nx, float r3, float r5) =>
+    string s = up ? "<40" : ">60"
+    if nx == 1
+        s := up ? ">60" : "<40"
+    else if nx == 2
+        s := up ? "40-50" : "50-60"
+    else if nx == 3
+        s := up ? ">70" : "<30"
+    else if nx == 4
+        s := up ? ">50" : "<50"
+    else if nx == 5
+        s := (up ? "<" : ">") + (r3 >= 0.0 ? str.tostring(math.round(r3)) : "S3")
+    else if nx == 6
+        s := up ? "<50" : ">50"
+    else if nx == 7
+        s := (up ? "<" : ">") + (r5 >= 0.0 ? str.tostring(math.round(r5)) : "S5")
+    s
+
 // ten moc: 1..5, A, B, C
 ewMk(int k) =>
     k == 6 ? "A" : (k == 7 ? "B" : (k == 8 ? "C" : str.tostring(k)))
@@ -572,7 +591,7 @@ if (ewOn or ewLadOn) and barstate.islast
             int  nxm = rl.wave >= 8 ? 1 : rl.wave + 1
             bool upL = rl.dir > 0
             bool toTop = (nxm % 2 == 1) == upL
-            string lt = array.get(eNm, array.get(showI, j)) + (upL ? " TANG " : " GIAM ") + ewMk(rl.wave) + " " + (toTop ? "↑" : "↓") + ewMk(nxm)
+            string lt = array.get(eNm, array.get(showI, j)) + (upL ? " TANG " : " GIAM ") + ewMk(rl.wave) + " " + (toTop ? "↑" : "↓") + ewMk(nxm) + " " + (nxm <= 5 ? "S" : "") + ewMk(nxm) + " " + ewNextRsi(upL, nxm, rl.wave >= 3 ? array.get(rl.rs, 3) : -1.0, rl.wave >= 5 ? array.get(rl.rs, 5) : -1.0)
             array.push(ewLbls, label.new(bar_index + 2 + slot * 7, lp, lt, xloc = xloc.bar_index, style = label.style_label_left, color = color.new(color.black, 30), textcolor = upL ? cUp : cDn, size = ewSize, tooltip = (upL ? "TANG " : "GIAM ") + ewStepName(rl.wave) + ": " + ewMeaning(rl.dir, rl.wave) + " | Gia " + ewPriceRule(rl.dir, rl.wave, rl.px) + " | RSI nay " + str.tostring(math.round(rl.rsiNow))))
 else if barstate.islast
     if not na(ewTbl)
