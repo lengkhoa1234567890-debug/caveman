@@ -35,7 +35,7 @@
 //|     UI, ban chinh xac cua EwAnalyze()): chay tren chuoi EMA Pivot +  |
 //|     RSI cua muc dang chon (BangUI: muc chon o bang; TenMuc: PP) cua |
 //|     NGUON dang chon (RV1 / RV2 / Gia / Ts) va KHUNG dang chon. Ve    |
-//|     cac moc 0, 1..5, A, B, C: nhan + doan noi tren cua so GIA, nhan  |
+//|     cac moc 0, 1..5, A, B, C: nhan moc tren cua so GIA, nhan  |
 //|     (moc + RSI) tren cua so RSI, 1 dong tom tat o duoi cua so con.   |
 //|   - InpTF: tinh tren khung bat ky roi ve len chart hien tai (khung |
 //|     lon -> duong bac thang, khung nho -> lay nen nho cuoi nen).   |
@@ -218,7 +218,7 @@ input int         InpTsBars     = 300;       // So nen KHUNG TINH gan nhat ve du
 input group "=== Song Elliott 1->5, A->C (cua so chinh + cua so RSI) ==="
 input bool        InpEwShow     = true;      // [SUA EW-01] Ve song Elliott (moc 0, 1..5, A, B, C) tu chuoi EMA Pivot + RSI cua nguon / khung / muc dang chon
 input int         InpEwPts      = 100;       // So diem (nen khung tinh) toi da cua cua so dem song (20..128; gioi han boi InpBars: tang InpBars >= gia tri nay)
-input bool        InpEwOnMain   = true;      // Ve moc + doan noi len cua so GIA (tai gia EMA Pivot cua moc)
+input bool        InpEwOnMain   = true;      // Ve nhan moc len cua so GIA (tai gia EMA Pivot / Tenkan-sen cua moc; khong ve doan noi vi duong da co san)
 input bool        InpEwOnRsi    = true;      // Ve nhan moc + RSI len cua so RSI (tai RSI cua moc)
 input color       InpEwClrUp    = clrLime;   // Mau song TANG (5 song len + ABC xuong)
 input color       InpEwClrDn    = clrRed;    // Mau song GIAM
@@ -1852,7 +1852,7 @@ string EwNextRsi(const bool up, const int nx, const double r3, const double r5)
 //+------------------------------------------------------------------+
 //| [SUA EW-01] Ve / xoa song Elliott                                  |
 //|   Cua so GIA : nhan moc (0, 1..5, A, B, C) tai (THOI GIAN, GIA EMA |
-//|   Pivot) cua diem + doan noi (nen khung tinh -> giua nen).         |
+//|   Pivot / Tenkan-sen) cua diem; KHONG ve doan noi (duong da co).   |
 //|   Cua so RSI : nhan "<moc> <RSI>" tai RSI cua moc.                 |
 //|   Duoi cua so con: 1 dong tom tat "<TANG|GIAM> <moc> <huong><moc   |
 //|   tiep> S<moc tiep> <RSI hay gap>" hoac "chua thay song ro rang".  |
@@ -1916,37 +1916,20 @@ void EwDraw()
    const int sw = ChartWindowFind();
    const datetime tNow = TimeCurrent();
    const long half = (long)PeriodSeconds(g_tf) / 2;
-   datetime tp[EW_MAXLEG + 1];
    for(int k = 0; k <= res.wave; k++)
      {
       const int j = g_ewJ0 + res.ix[k];
-      tp[k] = 0;
       if(j < 0 || j >= g_nCalc)
          continue;
       datetime t = g_tT[j] + (datetime)half;           // giua nen khung tinh
       if(t > tNow)
          t = tNow;                                     // nen dang chay: khong dat o tuong lai
-      tp[k] = t;
       const bool isTop = (((k % 2) == 1) == up);       // song TANG: moc le = dinh, chan = day; song GIAM dao nguoc
       const string tip = (up ? "TANG " : "GIAM ") + "moc " + EwMk(k) + " | gia " + DoubleToString(res.px[k], _Digits) +
                          " | RSI " + (res.rs[k] >= 0.0 ? DoubleToString(res.rs[k], 1) : "-") + " | " + ctx;
       if(InpEwOnMain)
         {
          EwText(0, g_ewPrefix + "P" + IntegerToString(k), t, res.px[k], EwMk(k), cl, isTop ? ANCHOR_LOWER : ANCHOR_UPPER, tip);
-         if(k >= 1 && tp[k - 1] > 0)
-           {
-            const string ns = g_ewPrefix + "S" + IntegerToString(k);
-            if(ObjectCreate(0, ns, OBJ_TREND, 0, tp[k - 1], res.px[k - 1], t, res.px[k]))
-              {
-               ObjectSetInteger(0, ns, OBJPROP_RAY_RIGHT, false);
-               ObjectSetInteger(0, ns, OBJPROP_COLOR, cl);
-               ObjectSetInteger(0, ns, OBJPROP_STYLE, STYLE_DOT);
-               ObjectSetInteger(0, ns, OBJPROP_WIDTH, 1);
-               ObjectSetInteger(0, ns, OBJPROP_SELECTABLE, false);
-               ObjectSetInteger(0, ns, OBJPROP_HIDDEN, true);
-               ObjectSetInteger(0, ns, OBJPROP_BACK, true);
-              }
-           }
         }
       if(InpEwOnRsi && sw > 0 && res.rs[k] >= 0.0)
          EwText(sw, g_ewPrefix + "R" + IntegerToString(k), t, res.rs[k],
